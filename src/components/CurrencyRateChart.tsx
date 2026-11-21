@@ -60,6 +60,9 @@ export function CurrencyRateChart({ marketRates, transactions, today, dateFormat
   const previous = previousDayRate(points)?.rate;
   const change = previous && latest !== undefined ? (latest - previous) / previous * 100 : null;
   const beneficial = change !== null && (current?.kind === "purchase" ? change > 0 : change < 0);
+  const latestMarketRate = marketPoints[marketPoints.length - 1]?.rate;
+  const marketChange = latest !== undefined && latestMarketRate ? (latest / latestMarketRate - 1) * 100 : null;
+  const marketBeneficial = marketChange !== null && (current?.kind === "purchase" ? marketChange > 0 : marketChange < 0);
 
   return <section style={{ marginTop: 20 }} aria-labelledby="currency-rate-chart-title">
     <div style={{ display: "grid", gap: 12 }}>
@@ -82,7 +85,9 @@ export function CurrencyRateChart({ marketRates, transactions, today, dateFormat
       </div>
       <div style={{ fontSize: 11, opacity: 0.65, marginTop: 3 }}>{current.kind === "purchase" ? `More ${current.target} per ${current.source} is favorable` : `Fewer RUB per ${current.source} is favorable`}</div>
       {marketPoints.length > 0 && <div style={{ fontSize: 12, marginTop: 6 }}>Market: <b>{formatRate(marketPoints[marketPoints.length - 1].rate)} {current.target}</b> / {current.source} · {formatDateForDisplay(marketPoints[marketPoints.length - 1].date, dateFormat)}</div>}
-      {marketPoints.length > 0 && <div style={{ fontSize: 11, marginTop: 3, opacity: 0.75 }}>Your latest rate ({formatDateForDisplay(points[points.length - 1].date, dateFormat)}) is {((points[points.length - 1].rate / marketPoints[marketPoints.length - 1].rate - 1) * 100).toLocaleString("ru-RU", { maximumFractionDigits: 2, signDisplay: "always" })}% vs latest market rate. Different dates may reflect market movement.</div>}
+      {marketChange !== null && <div style={{ fontSize: 12, marginTop: 3, color: marketChange === 0 ? "inherit" : marketBeneficial ? "#138a36" : "var(--danger)" }}>
+        {marketChange === 0 ? "Equal to market rate" : <><b>{marketChange > 0 ? "↑" : "↓"} {Math.abs(marketChange).toLocaleString("ru-RU", { maximumFractionDigits: 2 })}% · {marketBeneficial ? "More favorable" : "Less favorable"}</b><span style={{ color: "var(--text-muted, inherit)", opacity: 0.75 }}> vs market rate</span></>}
+      </div>}
       {snapshots.length > 0 && marketPoints.length === 0 && <div style={{ fontSize: 12, marginTop: 6, opacity: 0.7 }}>No market rate is available for this pair.</div>}
       <div style={{ fontSize: 11, marginTop: 8 }}><span style={{ color: "#5b78ed" }}>●</span> Your rate　<span style={{ color: "#d37a16" }}>●</span> Market rate</div>
       <svg viewBox="0 0 400 124" role="img" aria-label={`${current.source} to ${current.target} exchange rates from ${formatDateForDisplay(points[0].date, dateFormat)} to ${formatDateForDisplay(points[points.length - 1].date, dateFormat)}`} style={{ display: "block", width: "100%", height: 140, marginTop: 8, overflow: "visible" }}>
