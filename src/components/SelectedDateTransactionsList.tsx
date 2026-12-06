@@ -1,14 +1,10 @@
 import { SalaryEvent, Transaction } from "../lib/api";
-import { formatDateForDisplay } from "../lib/date";
-import type { DateFormat } from "../lib/date";
 import { rub } from "../lib/money";
 import { exchangeRate } from "../lib/currencyBalance";
 import { formatExchangeAmounts } from "../lib/currencyExchange";
 import { AppIcon } from "./AppIcon";
 
 type SelectedDateTransactionsListProps = {
-  selectedDate: string;
-  dateFormat: DateFormat;
   salaryEventsForSelectedDate: SalaryEvent[];
   plannedAfterExpensesForSelectedDate: number | null;
   transactionsForSelectedDate: Transaction[];
@@ -20,8 +16,6 @@ type SelectedDateTransactionsListProps = {
 
 export function SelectedDateTransactionsList(props: SelectedDateTransactionsListProps) {
   const {
-    selectedDate,
-    dateFormat,
     salaryEventsForSelectedDate,
     plannedAfterExpensesForSelectedDate,
     transactionsForSelectedDate,
@@ -32,91 +26,43 @@ export function SelectedDateTransactionsList(props: SelectedDateTransactionsList
   } = props;
 
   return (
-    <div style={{ marginTop: 12, flex: "1 1 auto", minHeight: 0, display: "flex", flexDirection: "column" }}>
-      <b>{"Transactions for"} {formatDateForDisplay(selectedDate, dateFormat)}:</b>
+    <section className="selected-date-transactions" aria-label="Day activity">
+      <h3>Day activity</h3>
 
-      <div
-        style={{
-          marginTop: 8,
-          display: "flex",
-          flexDirection: "column",
-          gap: 6,
-          flex: "1 1 auto",
-          minHeight: 0,
-          overflowY: "auto",
-          paddingRight: 6,
-        }}
-      >
+      <div className="day-activity-list" tabIndex={transactionsForSelectedDate.length + salaryEventsForSelectedDate.length > 2 ? 0 : undefined}>
+        {!transactionsForSelectedDate.length && !salaryEventsForSelectedDate.length && plannedAfterExpensesForSelectedDate === null ? (
+          <p className="day-activity-empty">No transactions for this day.</p>
+        ) : null}
         {salaryEventsForSelectedDate.map((salaryEvent) => (
-          <div
-            key={salaryEvent.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              border: "1px solid #eee",
-              borderRadius: 10,
-              padding: "6px 8px",
-              background: "#fff",
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 12 }}>
-                <b>+ </b> {salaryEvent.title}  -  {rub(salaryEvent.amount)}
-                {salaryEvent.generated ? <span style={{ marginLeft: 6, opacity: 0.65 }}>{"(auto)"}</span> : null}
-              </div>
+          <div key={salaryEvent.id} className="day-activity-row">
+            <div className="transaction-row-content">
+              <b>{salaryEvent.title}</b>
+              {salaryEvent.generated ? <div className="transaction-row-note">Scheduled salary</div> : null}
+            </div>
+            <div className="day-activity-value">
+              <b className="day-activity-amount" data-kind="income">+ {rub(salaryEvent.amount)}</b>
             </div>
           </div>
         ))}
 
         {plannedAfterExpensesForSelectedDate !== null ? (
-          <div
-            key={"planned-after-expenses"}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              border: "1px solid #eee",
-              borderRadius: 10,
-              padding: "6px 8px",
-              background: "#fff",
-            }}
-          >
-            <div style={{ fontSize: 12 }}>
-              <b>{"After planned expenses"}</b>
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 700 }}>
-              {rub(plannedAfterExpensesForSelectedDate)}
+          <div className="day-activity-row">
+            <b>After planned expenses</b>
+            <div className="day-activity-value">
+              <b className="day-activity-amount">{rub(plannedAfterExpensesForSelectedDate)}</b>
             </div>
           </div>
         ) : null}
 
         {transactionsForSelectedDate.map((t) => (
-          <div
-            key={t.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-              border: "1px solid #eee",
-              borderRadius: 10,
-              padding: "6px 8px",
-            }}
-          >
+          <div key={t.id} className="day-activity-row">
             <div className="transaction-row-content">
-              <div className="transaction-row-amount">
-                <b>{t.type === "income" ? "+" : t.type === "planned_expense" ? "P" : "−"} {t.type === "currency_exchange"
-                  ? formatExchangeAmounts(t) : t.currency ? `${(t.amount / 100).toLocaleString("ru-RU")} ${t.currency}` : rub(t.amount)}</b>
+              <div>
+                <b>{t.category || "Uncategorized"}</b>
+                {t.debt_person ? <span className="transaction-row-note"> · {t.debt_person}</span> : null}
               </div>
               {t.type === "currency_exchange" ? <div className="transaction-row-note">{exchangeRate(t)}</div> : null}
               {t.purchase_currency && t.purchase_amount ? <div className="transaction-row-note">Purchase: {(t.purchase_amount / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} {t.purchase_currency}</div> : null}
-              <div className="transaction-row-category">
-                {t.category}
-                {t.debt_person ? <span> · to: {t.debt_person}</span> : null}
-              </div>
               {t.type === "expense" && t.was_planned ? (
                 <div className="transaction-row-status">
                   <span className="transaction-status-badge transaction-status-paid">Paid · planned expense</span>
@@ -135,41 +81,29 @@ export function SelectedDateTransactionsList(props: SelectedDateTransactionsList
               {t.note ? <div className="transaction-row-note">{t.note}</div> : null}
             </div>
 
-            <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
-              {t.type === "planned_expense" ? (
-                <button
-                  title={"Paid"}
-                  aria-label={"Paid"}
-                  className="icon-button"
-                  style={{ color: "#138a36", minHeight: 26, padding: 0, width: 26, minWidth: 26 }}
-                  onClick={() => onMarkPlannedAsPaid(t)}
-                >
-                  <AppIcon name="check" />
-                </button>
-              ) : null}
-              {!recurringIds.has(t.id) && <button
-                className="edit-pencil-btn"
-                title={"Edit"}
-                aria-label={"Edit"}
-                style={{ width: 26, minWidth: 26, minHeight: 26, borderRadius: 8 }}
-                onClick={() => onEditTransaction(t)}
-              >
-                <AppIcon name="edit" />
-              </button>}
-
-              {!recurringIds.has(t.id) && <button
-                title={"Delete"}
-                aria-label={"Delete"}
-                className="icon-button"
-                style={{ color: "var(--danger)", minHeight: 26, padding: 0, width: 26, minWidth: 26 }}
-                onClick={() => onDeleteTransaction(t.id)}
-              >
-                <AppIcon name="delete" />
-              </button>}
+            <div className="day-activity-value">
+              <b className="day-activity-amount" data-kind={t.type}>
+                {t.type === "currency_exchange" ? formatExchangeAmounts(t) : (
+                  <>{t.type === "income" ? "+" : "−"} {t.currency ? `${(t.amount / 100).toLocaleString("ru-RU")} ${t.currency}` : rub(t.amount)}</>
+                )}
+              </b>
+              <div className="day-activity-actions">
+                {t.type === "planned_expense" ? (
+                  <button type="button" title="Paid" aria-label="Paid" className="icon-button" data-action="paid" onClick={() => onMarkPlannedAsPaid(t)}>
+                    <AppIcon name="check" size={14} />
+                  </button>
+                ) : null}
+                {!recurringIds.has(t.id) && <button type="button" className="edit-pencil-btn" title="Edit" aria-label="Edit" onClick={() => onEditTransaction(t)}>
+                  <AppIcon name="edit" size={14} />
+                </button>}
+                {!recurringIds.has(t.id) && <button type="button" title="Delete" aria-label="Delete" className="icon-button" data-action="delete" onClick={() => onDeleteTransaction(t.id)}>
+                  <AppIcon name="delete" size={14} />
+                </button>}
+              </div>
             </div>
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

@@ -25,10 +25,19 @@ export function SelectedDateBudgetSummary(props: SelectedDateBudgetSummaryProps)
     : "not set";
 
   return (
-    <>
-      <div><b>{"Until next salary:"}</b> {untilNextSalary}</div>
-      <div><b>{"Available:"}</b> {rub(availableForSpending)}</div>
-      <div><b>{"Daily spend limit:"}</b> {rub(dailySpendLimit)}</div>
-    </>
+    <dl className="selected-day-budget">
+      <div className="selected-day-available">
+        <dt>Available to spend</dt>
+        <dd>{rub(availableForSpending)}</dd>
+      </div>
+      <div className="selected-day-budget-detail">
+        <dt>Daily spend limit</dt>
+        <dd>{rub(dailySpendLimit)}</dd>
+      </div>
+      <div className="selected-day-budget-detail">
+        <dt>Until next salary</dt>
+        <dd>{untilNextSalary}</dd>
+      </div>
+    </dl>
   );
 }

@@ -61,7 +61,7 @@ body {
 
 .budget-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 27vw, 384px);
   grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
   height: 100%;
@@ -72,10 +72,23 @@ body {
   grid-column: 1;
   grid-row: 1;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) clamp(220px, 30%, 288px);
   min-width: 0;
   align-items: stretch;
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-solid);
+}
+
+.budget-overview:has(.salaries-panel[data-picking="true"]) {
+  z-index: 4001;
+}
+
+.budget-overview:has(.salaries-panel[data-picking="true"]) .month-summary {
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .budget-calendar {
@@ -89,15 +102,567 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-solid);
+}
+
+.selected-date-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 14px 0;
+  overflow: hidden;
 }
 
 .selected-date-heading {
   display: flex;
-  flex-direction: column;
+  flex: 0 0 auto;
   align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.selected-date-panel .selected-date-heading h2 {
+  margin: 0 0 5px;
+  font-size: 16px !important;
+  line-height: 1.2;
+}
+
+.selected-date-panel .selected-date-heading time {
+  font-size: inherit !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.selected-date-status {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  line-height: 1.35;
+}
+
+.selected-date-actions {
+  display: flex;
+  align-items: center;
   gap: 5px;
-  margin-bottom: 8px;
+}
+
+.selected-date-actions .icon-button {
+  width: 31px;
+  min-width: 31px;
+  min-height: 31px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.selected-date-details {
+  flex: 0 0 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.selected-date-details:has(.selected-date-forecast) {
+  max-height: min(318px, 43vh);
+}
+
+.selected-day-budget {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid #d0e5df;
+  border-radius: 10px;
+  background: #f0f8f5;
+}
+
+.selected-day-available {
+  grid-column: 1 / -1;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #d0e5df;
+}
+
+.selected-day-budget dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+}
+
+.selected-day-budget dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.selected-day-budget .selected-day-available dd {
+  color: #114d43;
+  font-size: clamp(18px, 2.2vw, 24px) !important;
+  font-weight: 750;
+  line-height: 1.18;
+}
+
+.selected-date-forecast {
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.selected-date-forecast .selected-day-budget {
+  margin-top: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.selected-date-forecast p,
+.selected-date-as-of {
+  margin: 6px 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.selected-date-transactions {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 78px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+
+.currency-balances {
+  margin-top: 13px;
+  min-width: 0;
+}
+
+.currency-balances h3 {
+  margin: 0 0 4px;
+  font-weight: 650;
+}
+
+.currency-balances-list {
+  max-height: min(168px, 32vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.currency-balances-list:focus-visible {
+  outline: 2px solid var(--brand-2);
+  outline-offset: -2px;
+}
+
+.currency-account + .currency-account {
+  border-top: 1px solid var(--line);
+}
+
+.currency-account-main {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 0;
+}
+
+.currency-account-code {
+  display: grid;
+  min-height: 23px;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--bg-strong);
+  font-weight: 700;
+}
+
+.currency-account-name {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.currency-balances .currency-account-amount {
+  font-size: 14px !important;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.currency-account-empty {
+  color: var(--muted);
+  text-align: end;
+}
+
+.currency-account-estimates {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 7px 17px;
+  padding: 1px 0 1px 23px;
+  border-inline-start: 1px solid #9bc9bd;
+  list-style: none;
+  color: var(--muted);
+}
+
+.currency-account-estimates > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.currency-account-estimates > li > :last-child {
+  color: var(--brand);
+  text-align: end;
+}
+
+.salaries-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px;
+  border-inline-start: 1px solid var(--line);
+}
+
+.salaries-panel[data-picking="true"] {
+  position: relative;
+  z-index: 4001;
+  border-radius: 12px;
+  background: var(--surface-solid);
+}
+
+.salaries-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.salaries-panel-heading h2 {
+  margin: 0;
+  font-weight: 700;
+}
+
+.salaries-panel-empty {
+  margin: 7px 0 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.salaries-panel-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  max-height: 138px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.salaries-panel-list:focus-visible {
+  outline: 2px solid var(--brand-2);
+  outline-offset: -2px;
+}
+
+.salary-payment {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 1px;
+  border-top: 1px solid var(--line);
+}
+
+.salary-payment-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.salary-payment-copy > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.salary-payment-copy > span {
+  color: var(--muted);
+}
+
+.salary-payment-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.salary-payment-actions {
+  display: flex;
+  gap: 3px;
+}
+
+.salary-payment-actions button,
+.salaries-panel-heading .icon-button {
+  width: 25px;
+  min-width: 25px;
+  min-height: 25px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+.salary-payment-actions .icon-button {
+  color: var(--danger);
+}
+
+.day-activity-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin-top: 5px;
+}
+
+.day-activity-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: start;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.day-activity-row + .day-activity-row {
+  border-top: 1px solid var(--line);
+}
+
+.day-activity-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px;
+  align-items: center;
+  max-width: 195px;
+  gap: 5px;
+}
+
+.day-activity-amount {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.day-activity-amount[data-kind="income"] {
+  color: var(--brand);
+}
+
+.day-activity-actions {
+  display: flex;
+  justify-content: end;
+  gap: 3px;
+}
+
+.day-activity-actions:empty {
+  display: none;
+}
+
+.day-activity-actions button {
+  width: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.day-activity-actions [data-action="paid"] { color: var(--brand); }
+.day-activity-actions [data-action="delete"] { color: var(--danger); }
+
+.day-activity-empty,
+.category-ledger-empty {
+  margin: 6px 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.month-categories {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+}
+
+.month-categories-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.month-categories-heading .icon-button {
+  width: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 7px;
+}
+
+.month-category-filter {
+  display: flex;
+  gap: 4px;
+  margin: 5px 0 4px;
+}
+
+.month-category-filter button {
+  min-height: 26px;
+  padding: 1px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  transform: none;
+}
+
+.month-category-filter button[aria-pressed="true"] {
+  border-color: #cfe4de;
+  background: #edf7f3;
+  color: var(--brand);
+  font-weight: 650;
+}
+
+.category-ledger {
+  max-height: 93px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.category-ledger > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  line-height: 1.4;
+}
+
+.category-ledger > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.category-ledger-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-ledger-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  column-gap: 8px;
+  max-width: 165px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.category-ledger-amounts > span + span {
+  color: var(--muted);
+}
+
+.day-activity-list:focus-visible,
+.category-ledger:focus-visible {
+  outline: 2px solid var(--brand-2);
+  outline-offset: -2px;
+}
+
+.month-categories-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.month-categories-dialog {
+  width: min(650px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.month-categories-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 10px;
+}
+
+.month-categories-columns h3 {
+  margin: 0;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--line);
+}
+
+.month-categories-dialog .category-ledger {
+  max-height: 48vh;
+}
+
+.calendar-day-menu {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 10;
+}
+
+.calendar-day-menu > button {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  min-width: 25px;
+  min-height: 25px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.calendar-day-caption {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 23px;
+  padding-inline-end: 24px;
+}
+
+.calendar-day-caption > :last-child,
+.calendar-day-amount {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-day-amount {
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.calendar-day:focus-visible {
+  outline: 2px solid var(--brand-2);
+  outline-offset: -2px;
 }
 
 .transaction-row-content {
@@ -107,11 +672,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-.transaction-row-amount {
-  color: var(--text);
-}
-
-.transaction-row-category,
 .transaction-row-note {
   color: var(--muted);
 }
@@ -368,95 +928,124 @@ select {
   padding: 6px 10px;
 }
 
-.general-stats-surface {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.general-stats-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.general-stats-eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--brand-2);
-  opacity: 0.8;
-  margin-bottom: 4px;
-}
-
-.general-stats-title {
-  display: block;
-  font-size: 18px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-}
-
-.general-stats-date {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  padding: 8px 10px;
-  border: 1px solid #dbe3f0;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.72);
-  white-space: nowrap;
-}
-
-.general-stats-date-label {
-  color: var(--muted);
-  opacity: 0.85;
-}
-
-.general-stats-highlight-grid {
+.month-summary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
   gap: 10px;
+  min-width: 0;
+  padding: 13px 15px 10px;
 }
 
-.general-stats-highlight-card,
-.general-stats-secondary-card {
-  border-radius: 14px;
-  border: 1px solid #dbe3f0;
-}
-
-.general-stats-highlight-card {
-  padding: 12px;
-}
-
-.general-stats-highlight-card-income {
-  background: linear-gradient(180deg, rgba(24, 163, 127, 0.14) 0%, rgba(24, 163, 127, 0.05) 100%);
-}
-
-.general-stats-highlight-card-expense {
-  background: linear-gradient(180deg, rgba(220, 38, 38, 0.1) 0%, rgba(220, 38, 38, 0.04) 100%);
-}
-
-.general-stats-metric-label,
-.general-stats-secondary-label {
-  color: var(--muted);
-  margin-bottom: 6px;
-}
-
-.general-stats-metric-value {
-  font-size: 20px;
-  line-height: 1.1;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.general-stats-expense-content {
+.month-summary-heading {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  color: var(--muted);
 }
+
+.month-summary-heading h2,
+.month-categories-heading h2,
+.month-categories-heading h3,
+.selected-date-transactions h3 {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.month-summary-heading time {
+  font-variant-numeric: tabular-nums;
+}
+
+.month-summary-metrics,
+.month-summary-reference {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.month-metric,
+.month-summary-reference > div {
+  min-width: 0;
+  padding-inline: 10px;
+}
+
+.month-metric:first-child,
+.month-summary-reference > div:first-child {
+  padding-inline-start: 0;
+}
+
+.month-metric:not(:first-child),
+.month-summary-reference > div:not(:first-child) {
+  border-inline-start: 1px solid var(--line);
+}
+
+.month-metric {
+  position: relative;
+}
+
+.month-metric dt,
+.month-summary-reference dt {
+  margin-bottom: 4px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.month-metric:not(.month-metric-net) dt {
+  min-height: 22px;
+  padding-inline-end: 23px;
+}
+
+.month-metric-net dt {
+  min-height: 22px;
+}
+
+.month-metric dd,
+.month-summary-reference dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.month-summary .month-metric dd {
+  font-size: clamp(14px, 1.25vw, 20px) !important;
+  letter-spacing: -0.025em;
+}
+
+.month-metric-net dd {
+  color: var(--brand);
+}
+
+.month-metric-net[data-negative="true"] dd {
+  color: var(--danger);
+}
+
+.month-metric .foreign-expenses-anchor {
+  position: absolute;
+  top: -2px;
+  right: 6px;
+}
+
+.month-metric .foreign-expenses-trigger {
+  width: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 6px;
+}
+
+.month-summary-reference {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.month-summary-reference .month-summary-reference-note {
+  margin-top: 2px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
 .foreign-expenses-anchor { position: relative; flex: none; }
 .foreign-expenses-trigger {
   width: 28px;
@@ -474,23 +1063,6 @@ select {
 .foreign-expenses-list li { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
 .foreign-expenses-list li span { color: var(--muted); }
 .foreign-expenses-empty { color: var(--muted); }
-
-.general-stats-secondary-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.general-stats-secondary-card {
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.76);
-}
-
-.general-stats-secondary-value {
-  font-size: 15px;
-  line-height: 1.2;
-  font-weight: 700;
-}
 
 .vacations-manager-modal-head {
   display: flex;
@@ -1444,14 +2016,6 @@ select {
 }
 
 @media (max-width: 900px) {
-  .general-stats-secondary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .general-stats-secondary-card:last-child {
-    grid-column: 1 / -1;
-  }
-
   .topbar,
   .surface {
     border-radius: 14px;
@@ -1511,7 +2075,7 @@ select {
   }
 }
 
-@media (max-width: 1100px), (max-height: 720px) {
+@media (max-width: 1100px), (max-height: 620px) {
   .app-shell {
     height: auto !important;
     min-height: 100%;
@@ -1524,6 +2088,13 @@ select {
   }
 
   .budget-layout {
+    grid-template-rows: auto minmax(510px, 70vh);
+    height: auto;
+  }
+}
+
+@media (max-width: 1100px) {
+  .budget-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(560px, auto) auto;
     height: auto;
@@ -1533,26 +2104,53 @@ select {
     grid-column: 1;
     grid-row: 3;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-items: stretch;
   }
 
+  .month-categories { border-top: 0; border-inline-start: 1px solid var(--line); }
+
   .selected-date-panel {
-    min-height: 240px !important;
-    max-height: 420px;
+    min-height: 0;
   }
+
+  .day-activity-list { max-height: 200px; }
+}
+
+@media (min-width: 1101px) and (min-height: 621px) and (max-height: 780px) {
+  .selected-date-details { max-height: min(318px, calc(100vh - 376px)); }
+  .budget-calendar { --calendar-week-min-height: 68px; }
 }
 
 @media (max-width: 600px) {
-  .general-stats-secondary-grid,
   .budget-overview,
-  .budget-sidebar {
+  .budget-sidebar,
+  .month-categories-columns {
     grid-template-columns: 1fr;
   }
 
+  .salaries-panel,
+  .month-categories {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .month-summary { padding: 11px 10px; }
+  .month-metric, .month-summary-reference > div { padding-inline: 6px; }
+  .month-metric .foreign-expenses-anchor { right: 2px; }
+  .month-summary-reference dt { min-height: 2.7em; }
+
   .budget-calendar {
     min-width: 0 !important;
+    --calendar-gap: 4px;
+    --calendar-padding: 6px;
+    --calendar-day-padding: 4px;
   }
+
+  .calendar-day-menu { top: 3px; right: 3px; }
+  .calendar-day-menu > button { width: 19px; min-width: 19px; min-height: 20px; }
+  .calendar-day-caption { padding-inline-end: 0; }
+  .calendar-day-caption > :last-child { display: none; }
 }
 
 .transaction-options {

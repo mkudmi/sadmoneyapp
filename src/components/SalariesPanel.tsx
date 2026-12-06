@@ -24,80 +24,46 @@ export function SalariesPanel(props: SalariesPanelProps) {
     onEditSalary,
     onDeleteSalary,
   } = props;
+  const actionLabel = isPickingSalaryDate ? "Cancel picking salary date" : "Add salary";
 
   return (
-    <div className="surface" style={{ minWidth: 0, height: "100%" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <b>{"Salaries this month"}</b>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          {isPickingSalaryDate ? (
-            <span style={{ fontSize: 12, opacity: 0.8 }}>{"Pick a date in the calendar"}</span>
-          ) : null}
-          {isPickingSalaryDate ? (
-            <button onClick={onCancelPickingSalary}>{"Cancel"}</button>
-          ) : null}
-          <button
-            onClick={onBeginAddSalary}
-            title={"Add salary"}
-            aria-label={"Add salary"}
-            className="icon-button"
-            style={{ minWidth: 24, minHeight: 24, padding: 0 }}
-          >
-            <AppIcon name="add" />
-          </button>
-        </div>
-      </div>
+    <section className="salaries-panel" aria-label="Salaries this month" data-picking={isPickingSalaryDate}>
+      <header className="salaries-panel-heading">
+        <h2>{isPickingSalaryDate ? "Pick a salary date" : "Salaries this month"}</h2>
+        <button type="button" onClick={isPickingSalaryDate ? onCancelPickingSalary : onBeginAddSalary}
+          title={actionLabel} aria-label={actionLabel} className="icon-button">
+          <AppIcon name={isPickingSalaryDate ? "close" : "add"} />
+        </button>
+      </header>
 
-      {salaries.length > 0 && (
-        <div className="panel-list" style={{ marginTop: 8 }}>
-          {salaries.map((s) => (
-            <div
-              className="panel-item"
-              key={s.id}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 10,
-                border: "1px solid #eee",
-                borderRadius: 10,
-                padding: "6px 8px",
-              }}
-            >
-              <div>
-                <div style={{ fontSize: 12 }}>
-                  <b>{formatDateForDisplay(s.date, dateFormat)}</b> - {s.title} - {rub(s.amount)}
-                  {s.generated ? <span style={{ marginLeft: 6, opacity: 0.65 }}>{"(auto)"}</span> : null}
-                </div>
+      {salaries.length > 0 ? (
+        <ul className="salaries-panel-list" role="list" tabIndex={0} aria-label="Salary payments">
+          {salaries.map((salary) => (
+            <li key={salary.id} className="salary-payment">
+              <div className="salary-payment-copy">
+                <b title={salary.title}>{salary.title}</b>
+                <span>
+                  <time dateTime={salary.date}>{formatDateForDisplay(salary.date, dateFormat)}</time>
+                  {salary.generated ? " · Auto" : ""}
+                </span>
               </div>
-
-              {s.generated ? null : (
-                <div style={{ display: "flex", gap: 6 }}>
-                  <button
-                    className="edit-pencil-btn"
-                    title={"Edit salary"}
-                    aria-label={"Edit salary"}
-                    style={{ width: 26, minWidth: 26, minHeight: 26, borderRadius: 8 }}
-                    onClick={() => onEditSalary(s)}
-                  >
-                    <AppIcon name="edit" />
+              <strong className="salary-payment-amount">{rub(salary.amount)}</strong>
+              {!salary.generated ? (
+                <div className="salary-payment-actions">
+                  <button type="button" className="edit-pencil-btn" title="Edit salary" aria-label="Edit salary"
+                    onClick={() => onEditSalary(salary)}>
+                    <AppIcon name="edit" size={14} />
                   </button>
-
-                  <button
-                    title={"Delete salary"}
-                    aria-label={"Delete salary"}
-                    className="icon-button"
-                    style={{ color: "var(--danger)", minHeight: 26, padding: 0, width: 26, minWidth: 26 }}
-                    onClick={() => onDeleteSalary(s.id)}
-                  >
-                    <AppIcon name="delete" />
+                  <button type="button" className="icon-button" title="Delete salary" aria-label="Delete salary"
+                    onClick={() => onDeleteSalary(salary.id)}>
+                    <AppIcon name="delete" size={14} />
                   </button>
                 </div>
-              )}
-            </div>
+              ) : null}
+            </li>
           ))}
-        </div>
-      )}
-    </div>
+        </ul>
+      ) : <p className="salaries-panel-empty">No salaries scheduled this month.</p>}
+    </section>
   );
 }

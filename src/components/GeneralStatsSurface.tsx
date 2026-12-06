@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { AppData } from "../lib/api";
-import { formatDateForDisplay, parseYmdLocal, ymFromYmd } from "../lib/date";
+import { formatDateForDisplay, ymFromYmd } from "../lib/date";
 import type { DateFormat } from "../lib/date";
 import { rub } from "../lib/money";
 import { isRubleExchangeOutflow } from "../lib/currencyExchange";
@@ -25,17 +25,6 @@ export function GeneralStatsSurface(props: GeneralStatsSurfaceProps) {
   const { data, categories, monthKey, year, today, vacationAverageDailyPay, dateFormat, productionCalendarDays } = props;
   const foreignIncome = useMemo(() => monthlyForeignIncomeTotals(data?.transactions ?? [], monthKey, today), [data?.transactions, monthKey, today]);
   const foreignExpenses = useMemo(() => monthlyForeignExpenseTotals(categories), [categories]);
-  const monthLabel = useMemo(
-    () =>
-      capitalizeMonth(
-        parseYmdLocal(`${monthKey}-01`).toLocaleString("en-US", {
-          month: "long",
-          year: "numeric",
-        })
-      ),
-    [monthKey]
-  );
-
   const monthTotals = useMemo(() => {
     let inc = 0;
     let exp = 0;
@@ -96,66 +85,43 @@ export function GeneralStatsSurface(props: GeneralStatsSurfaceProps) {
     });
   }, [data, productionCalendarDays, today]);
 
+  const net = monthTotals.inc - monthTotals.exp;
+
   return (
-    <div className="surface general-stats-surface" style={{ minWidth: 0, height: "100%" }}>
-      <div className="general-stats-header">
+    <section className="month-summary" aria-label="Month overview">
+      <header className="month-summary-heading">
+        <h2>Month overview</h2>
+        {monthKey === ymFromYmd(today) ? (
+          <span>Through <time dateTime={today}>{formatDateForDisplay(today, dateFormat)}</time></span>
+        ) : null}
+      </header>
+      <dl className="month-summary-metrics">
+        <div className="month-metric">
+          <dt>Received</dt>
+          <dd>{rub(monthTotals.inc)}<ForeignCurrencyPopover amounts={foreignIncome} type="income" /></dd>
+        </div>
+        <div className="month-metric">
+          <dt>Spent</dt>
+          <dd>{rub(monthTotals.exp)}<ForeignCurrencyPopover amounts={foreignExpenses} type="expense" /></dd>
+        </div>
+        <div className="month-metric month-metric-net" data-negative={net < 0}>
+          <dt>Net in RUB</dt>
+          <dd>{rub(net)}</dd>
+        </div>
+      </dl>
+      <dl className="month-summary-reference">
+        <div><dt>Year income</dt><dd>{rub(yearTotals.incomeTotal)}</dd></div>
+        <div><dt>Year salary and vacation</dt><dd>{rub(yearTotals.salaryAndVacationIncome)}</dd></div>
         <div>
-          <div className="general-stats-eyebrow">{"Overview"}</div>
-          <b className="general-stats-title">{monthLabel}</b>
+          <dt title="Vacation average per day">Vacation average / day</dt>
+          <dd>{rub(vacationAverageDailyPay)}</dd>
+          {latestPaidVacationAverageReference ? (
+            <dd className="month-summary-reference-note">
+              Last paid average {rub(Math.round(latestPaidVacationAverageReference.averageDailyPay))}
+            </dd>
+          ) : null}
         </div>
-        <div className="general-stats-date">
-          <span className="general-stats-date-label">{"As of today"}</span>
-          <b>{formatDateForDisplay(today, dateFormat)}</b>
-        </div>
-      </div>
-
-      <div className="general-stats-highlight-grid">
-        <div className="general-stats-highlight-card general-stats-highlight-card-income">
-          <div className="general-stats-expense-content">
-            <div>
-              <div className="general-stats-metric-label">{"Received this month"}</div>
-              <div className="general-stats-metric-value">{rub(monthTotals.inc)}</div>
-            </div>
-            <ForeignCurrencyPopover amounts={foreignIncome} type="income" />
-          </div>
-        </div>
-        <div className="general-stats-highlight-card general-stats-highlight-card-expense">
-          <div className="general-stats-expense-content">
-            <div>
-              <div className="general-stats-metric-label">{"Spent this month"}</div>
-              <div className="general-stats-metric-value">{rub(monthTotals.exp)}</div>
-            </div>
-            <ForeignCurrencyPopover amounts={foreignExpenses} type="expense" />
-          </div>
-        </div>
-      </div>
-
-      <div className="general-stats-secondary-grid">
-        <div className="general-stats-secondary-card">
-          <div className="general-stats-secondary-label">{"Year salary + vacation"}</div>
-          <div className="general-stats-secondary-value">{rub(yearTotals.salaryAndVacationIncome)}</div>
-        </div>
-        <div className="general-stats-secondary-card">
-          <div className="general-stats-secondary-label">{"Year total income"}</div>
-          <div className="general-stats-secondary-value">{rub(yearTotals.incomeTotal)}</div>
-        </div>
-        <div className="general-stats-secondary-card">
-          <div className="general-stats-secondary-label" title="Vacation average per day">{"Vacation avg/day"}</div>
-          <div className="general-stats-secondary-value">
-            {rub(vacationAverageDailyPay)}
-            {latestPaidVacationAverageReference ? (
-              <span style={{ fontSize: 12, fontWeight: 500, opacity: 0.75, marginLeft: 6 }}>
-                {`(${rub(Math.round(latestPaidVacationAverageReference.averageDailyPay))})`}
-              </span>
-            ) : null}
-          </div>
-        </div>
-      </div>
-    </div>
+      </dl>
+    </section>
   );
-}
-
-function capitalizeMonth(value: string) {
-  if (!value) return value;
-  return value[0].toUpperCase() + value.slice(1);
 }

@@ -1960,114 +1960,6 @@ export default function App() {
           onDeleteSalary={handleDeleteSalary}
         />
       </div>
-        <div className="budget-sidebar">
-        <div
-          className="selected-date-panel"
-          style={{
-            padding: 12,
-            border: "1px solid #ddd",
-            borderRadius: 12,
-            background: "#fff",
-            position: "relative",
-            zIndex: 1,
-            width: "100%",
-            flex: "1 1 auto",
-            minHeight: 0,
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-            boxSizing: "border-box",
-          }}
-        >
-        <button type="button" className="icon-button" aria-label="Balance currency settings" title="Balance currency settings"
-          onClick={() => setBalanceSettingsOpen(true)} style={{ position: "absolute", right: 12, top: 12, width: 32, height: 32, minHeight: 32, padding: 0 }}>
-          <AppIcon name="settings" />
-        </button>
-        {selectedDate > today && (
-          <button type="button" className="icon-button"
-            aria-label={forecastDate === selectedDate ? "Hide forecast" : "Look into future"}
-            title={forecastDate === selectedDate ? "Hide forecast" : "Look into future"}
-            aria-pressed={forecastDate === selectedDate}
-            onClick={() => {
-              if (forecastDate === selectedDate) {
-                setForecastDate(null);
-              } else {
-                setForecast(null);
-                setForecastError(false);
-                setForecastDate(selectedDate);
-                setForecastAttempt((attempt) => attempt + 1);
-              }
-            }}
-            style={{ position: "absolute", right: 12, top: 50, width: 32, height: 32, minHeight: 32, padding: 0 }}>
-            <AppIcon name="sparkles" />
-          </button>
-        )}
-        <button type="button" className="icon-button" aria-label="Budget in currencies" title="Budget in currencies"
-          onClick={() => setCurrencyBudgetOpen(true)} style={{ position: "absolute", right: 12, top: selectedDate > today ? 88 : 50, width: 32, height: 32, minHeight: 32, padding: 0 }}>
-          <AppIcon name="dollar" />
-        </button>
-        <div className="selected-date-heading" style={{ paddingRight: 38 }}>
-          <div><b>{"Selected date:"}</b> <span style={{ whiteSpace: "nowrap" }}>{formatDateForDisplay(selectedDate, dateFormat)}</span></div>
-          <div
-            style={{
-              fontSize: 12,
-              padding: "2px 8px",
-              borderRadius: 6,
-              lineHeight: 1.4,
-              maxWidth: "100%",
-              border: `1px solid ${selectedDateStatus.border}`,
-              color: selectedDateStatus.color,
-              background: selectedDateStatus.background,
-            }}
-          >
-            {selectedDateStatus.label}
-          </div>
-        </div>
-        <div style={{ paddingRight: 38 }}>
-        {forecastDate === selectedDate && selectedDate > today && (
-          <div aria-live="polite" style={{ margin: "8px 0 12px", padding: "10px 12px", border: "1px solid #c9daf1", borderRadius: 10, background: "#f1f6fd" }}>
-            {forecastError ? <div role="alert">Unable to calculate the forecast. Try again.</div> : forecast?.date === selectedDate ? (
-              forecast.result.next_salary_date ? <>
-                <div style={{ marginBottom: 6 }}><b>Forecast for {formatDateForDisplay(selectedDate, dateFormat)}</b></div>
-                <SelectedDateBudgetSummary budget={forecast.result} availableForSpending={forecast.result.available} dailySpendLimit={forecast.result.per_day - (data?.transactions ?? []).filter((tx) => tx.date === selectedDate && tx.type === "expense" && !tx.currency && !tx.was_planned).reduce((sum, tx) => sum + tx.amount, 0)} today={selectedDate} />
-                <div style={{ marginTop: 6, fontSize: 12, opacity: 0.75 }}>Includes scheduled income and expenses; assumes no other future spending.</div>
-              </> : <div>No future salary is scheduled, so the daily limit cannot be calculated.</div>
-            ) : <div>Calculating forecast…</div>}
-          </div>
-        )}
-        {forecastDate === selectedDate && selectedDate > today && <div style={{ marginBottom: 4, fontSize: 12, opacity: 0.75 }}>As of today</div>}
-        {budgetError ? (
-          <div role="alert" style={{ marginTop: 12 }}>
-            <p>Unable to calculate the daily budget.</p>
-            <button onClick={() => setBudgetAttempt((attempt) => attempt + 1)}>Retry</button>
-          </div>
-        ) : <SelectedDateBudgetSummary
-          budget={budget}
-          availableForSpending={availableForSpending}
-          dailySpendLimit={dailySpendLimitFromAvailable}
-          today={today}
-        />}
-        <VisibleCurrencyBalances transactions={data?.transactions ?? []} today={today} dateFormat={dateFormat}
-          currencies={enabledCurrencies} />
-        </div>
-        {recurringError && <p role="alert">Unable to load recurring payments. Try changing the month or reopening the app.</p>}
-        <SelectedDateTransactionsList
-          selectedDate={selectedDate}
-          dateFormat={dateFormat}
-          salaryEventsForSelectedDate={salaryEventsForSelectedDate}
-          plannedAfterExpensesForSelectedDate={plannedAfterExpensesForSelectedDate}
-          transactionsForSelectedDate={transactionsForSelectedDate}
-          recurringIds={new Set(recurringOccurrences.map(item => item.id))}
-          onMarkPlannedAsPaid={(tx) => { void handleMarkPlannedTransactionPaid(tx); }}
-          onEditTransaction={(tx) => { void handleEditTransaction(tx); }}
-          onDeleteTransaction={(id) => { void handleDeleteTransaction(id); }}
-        />
-        </div>
-        <TopCategoriesPanel categories={topCategoriesThisMonth} />
-
-
-      </div>
-
       <CalendarSurface
         calendarWeeks={calendarWeeks}
         gridCells={gridCells}
@@ -2092,6 +1984,91 @@ export default function App() {
         onOpenTx={openTxModal}
         onToggleWorkingDay={handleToggleWorkingDay}
       />
+        <div className="budget-sidebar">
+        <section className="selected-date-panel" aria-labelledby="selected-date-title">
+          <header className="selected-date-heading">
+            <div>
+              <h2 id="selected-date-title">
+                <time dateTime={selectedDate}>{formatDateForDisplay(selectedDate, dateFormat)}</time>
+              </h2>
+              <span className="selected-date-status" style={{
+                borderColor: selectedDateStatus.border,
+                color: selectedDateStatus.color,
+                background: selectedDateStatus.background,
+              }}>
+                {selectedDateStatus.label}
+              </span>
+            </div>
+            <div className="selected-date-actions">
+              {selectedDate > today && (
+                <button type="button" className="icon-button"
+                  aria-label={forecastDate === selectedDate ? "Hide forecast" : "Look into future"}
+                  title={forecastDate === selectedDate ? "Hide forecast" : "Look into future"}
+                  aria-pressed={forecastDate === selectedDate}
+                  onClick={() => {
+                    if (forecastDate === selectedDate) {
+                      setForecastDate(null);
+                    } else {
+                      setForecast(null);
+                      setForecastError(false);
+                      setForecastDate(selectedDate);
+                      setForecastAttempt((attempt) => attempt + 1);
+                    }
+                  }}>
+                  <AppIcon name="sparkles" />
+                </button>
+              )}
+              <button type="button" className="icon-button" aria-label="Budget in currencies" title="Budget in currencies"
+                onClick={() => setCurrencyBudgetOpen(true)}>
+                <AppIcon name="dollar" />
+              </button>
+              <button type="button" className="icon-button" aria-label="Balance currency settings" title="Balance currency settings"
+                onClick={() => setBalanceSettingsOpen(true)}>
+                <AppIcon name="settings" />
+              </button>
+            </div>
+          </header>
+
+          <div className="selected-date-details">
+            {forecastDate === selectedDate && selectedDate > today && (
+              <div className="selected-date-forecast" aria-live="polite">
+                {forecastError ? <div role="alert">Unable to calculate the forecast. Try again.</div> : forecast?.date === selectedDate ? (
+                  forecast.result.next_salary_date ? <>
+                    <b>Forecast for {formatDateForDisplay(selectedDate, dateFormat)}</b>
+                    <SelectedDateBudgetSummary budget={forecast.result} availableForSpending={forecast.result.available} dailySpendLimit={forecast.result.per_day - (data?.transactions ?? []).filter((tx) => tx.date === selectedDate && tx.type === "expense" && !tx.currency && !tx.was_planned).reduce((sum, tx) => sum + tx.amount, 0)} today={selectedDate} />
+                    <p>Includes scheduled income and expenses. Assumes no other future spending.</p>
+                  </> : <div>No future salary is scheduled, so the daily limit cannot be calculated.</div>
+                ) : <div>Calculating forecast…</div>}
+              </div>
+            )}
+            {forecastDate === selectedDate && selectedDate > today ? <p className="selected-date-as-of">As of today</p> : null}
+            {budgetError ? (
+              <div role="alert">
+                <p>Unable to calculate the daily budget.</p>
+                <button onClick={() => setBudgetAttempt((attempt) => attempt + 1)}>Retry</button>
+              </div>
+            ) : <SelectedDateBudgetSummary
+              budget={budget}
+              availableForSpending={availableForSpending}
+              dailySpendLimit={dailySpendLimitFromAvailable}
+              today={today}
+            />}
+            <VisibleCurrencyBalances transactions={data?.transactions ?? []} today={today} dateFormat={dateFormat}
+              currencies={enabledCurrencies} />
+          </div>
+          {recurringError && <p role="alert">Unable to load recurring payments. Try changing the month or reopening the app.</p>}
+          <SelectedDateTransactionsList
+            salaryEventsForSelectedDate={salaryEventsForSelectedDate}
+            plannedAfterExpensesForSelectedDate={plannedAfterExpensesForSelectedDate}
+            transactionsForSelectedDate={transactionsForSelectedDate}
+            recurringIds={new Set(recurringOccurrences.map(item => item.id))}
+            onMarkPlannedAsPaid={(tx) => { void handleMarkPlannedTransactionPaid(tx); }}
+            onEditTransaction={handleEditTransaction}
+            onDeleteTransaction={handleDeleteTransaction}
+          />
+        </section>
+        <TopCategoriesPanel categories={topCategoriesThisMonth} />
+      </div>
       </div>
       </div>
 

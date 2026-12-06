@@ -73,9 +73,9 @@ export function CalendarSurface(props: CalendarSurfaceProps) {
       style={{
         display: "grid",
         gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
-        gridTemplateRows: `repeat(${calendarWeeks}, minmax(88px, 1fr))`,
-        gap: 8,
-        padding: 12,
+        gridTemplateRows: `repeat(${calendarWeeks}, minmax(var(--calendar-week-min-height, 88px), 1fr))`,
+        gap: "var(--calendar-gap, 8px)",
+        padding: "var(--calendar-padding, 12px)",
         border: "1px solid #ddd",
         borderRadius: 12,
         flex: "2 1 520px",
@@ -171,14 +171,28 @@ export function CalendarSurface(props: CalendarSurfaceProps) {
                     ? "#c00"
                     : undefined;
 
+        const selectDay = () => {
+          setDayMenuOpen(null);
+          setDayMenuAnchorRect(null);
+          onDayTileClick(d);
+        };
+        const dateLabel = parseYmdLocal(d).toLocaleDateString(locale, { dateStyle: "full" });
+        const income = `+ ${rub(s.inc)}`;
+        const expenses = `− ${rub(s.exp)}`;
+
         return (
           <div
             key={d}
-            onClick={() => {
-              setDayMenuOpen(null);
-              setDayMenuAnchorRect(null);
-              onDayTileClick(d);
-            }}
+            className="calendar-day"
+            role={isCalendarPickerFocus ? "button" : undefined}
+            tabIndex={isCalendarPickerFocus ? 0 : undefined}
+            aria-label={isCalendarPickerFocus ? dateLabel : undefined}
+            onClick={selectDay}
+            onKeyDown={isCalendarPickerFocus ? (event) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              selectDay();
+            } : undefined}
             style={{
               position: "relative",
               cursor: "pointer",
@@ -192,30 +206,19 @@ export function CalendarSurface(props: CalendarSurfaceProps) {
                     : "1px solid #ddd",
               background: tileBackground,
               borderRadius: 12,
-              padding: 8,
+              padding: "var(--calendar-day-padding, 8px)",
               minHeight: 0,
               height: "100%",
             }}
           >
             {!isCalendarPickerFocus ? (
-              <div style={{ position: "absolute", top: 6, right: 6, zIndex: 10 }} data-day-menu="true">
+              <div className="calendar-day-menu" data-day-menu="true">
                 <button
                   aria-label={"Menu"}
                   onClick={(e) => {
                     e.stopPropagation();
                     onSelectDate(d);
                     openDayMenu(d, e.currentTarget);
-                  }}
-                  style={{
-                    minWidth: 28,
-                    minHeight: 28,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    padding: 0,
-                    textAlign: "center",
-                    fontSize: 14,
-                    lineHeight: 1,
                   }}
                 >
                   <AppIcon name="dots" size={16} />
@@ -297,12 +300,12 @@ export function CalendarSurface(props: CalendarSurfaceProps) {
               </div>
             ) : null}
 
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <div className="calendar-day-caption" title={dateLabel}>
               <div style={{ fontSize: 12, opacity: 0.7, fontWeight: isCustomMarkedWorking ? 700 : 400, color: dayLabelColor }}>{d.slice(8, 10)}</div>
               <div style={{ fontSize: 11, opacity: 0.7, color: dayLabelColor }}>{parseYmdLocal(d).toLocaleDateString(locale, { weekday: "short" })}</div>
             </div>
-            <div style={{ fontSize: 12 }}>+ {rub(s.inc)}</div>
-            <div style={{ fontSize: 12 }}>- {rub(s.exp)}</div>
+            <div className="calendar-day-amount" title={income}>{income}</div>
+            <div className="calendar-day-amount" title={expenses}>{expenses}</div>
           </div>
         );
       })}

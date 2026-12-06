@@ -26,12 +26,15 @@ const nameOverrides: Partial<Record<string, { en: string; ru: string }>> = {
   ZWG: { en: "Zimbabwe Gold", ru: "зимбабвийский золотой" },
 };
 
-function describeCurrency(code: string) {
+export function currencyDisplayName(code: string): string | undefined {
   const englishName = englishNames.of(code);
-  const officialName = officialNames[code];
-  const name = nameOverrides[code]?.en ?? (englishName === code ? undefined : englishName) ?? officialName;
+  return nameOverrides[code]?.en ?? (englishName === code ? undefined : englishName) ?? officialNames[code];
+}
+
+function describeCurrency(code: string) {
+  const name = currencyDisplayName(code);
   const localName = nameOverrides[code]?.ru ?? russianNames.of(code) ?? "";
-  return { code, name, searchText: [code, name, officialName, localName].join(" ").toLowerCase() };
+  return { code, name, searchText: [code, name, officialNames[code], localName].join(" ").toLowerCase() };
 }
 
 export function groupCurrencies(options: string[]) {
