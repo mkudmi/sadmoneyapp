@@ -2,7 +2,7 @@ import type { Transaction } from "./api";
 import { normalizeCategoryInput } from "./category";
 import { isValidYmd, parseYmdLocal } from "./date";
 
-export function averageExpenseAmount(transactions: Transaction[], category: string, date: string): number | null {
+export function averageExpenseAmount(transactions: Transaction[], category: string, date: string, currency = "RUB"): number | null {
   const categoryKey = normalizeCategoryInput(category).toLocaleLowerCase();
   if (!categoryKey || !isValidYmd(date)) return null;
 
@@ -11,7 +11,7 @@ export function averageExpenseAmount(transactions: Transaction[], category: stri
   const plannedWeekOfMonth = Math.floor((plannedDate.getDate() - 1) / 7);
 
   const matchingExpenses = transactions.filter((transaction) =>
-    transaction.type === "expense" && !transaction.currency &&
+    transaction.type === "expense" && (transaction.currency ?? "RUB") === currency &&
     !transaction.exclude_from_statistics &&
     isValidYmd(transaction.date) &&
     transaction.date < date &&

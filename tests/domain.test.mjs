@@ -22,6 +22,27 @@ test("currency budget rates use recorded exchanges and connected purchase rates"
   assert.equal(rates.find(({ target }) => target === "ILS").date, "2026-01-01");
 });
 
+test("foreign exchanges debit the source currency and credit the received currency", async () => {
+  const monthlySummary = await loadAppModule("/src/lib/monthlySummary.ts");
+  const marketRates = await loadAppModule("/src/lib/marketRates.ts");
+  const date = "2026-01-03";
+  const transactions = [
+    { id: "legacy", type: "currency_exchange", date, category: "Currency exchange", currency: "USD", amount: 900_000, foreign_amount: 10_000 },
+    { id: "cross", type: "currency_exchange", date, category: "Currency exchange", source_currency: "USD", currency: "EUR", amount: 4_000, foreign_amount: 3_600 },
+    { id: "into-rubles", type: "currency_exchange", date, category: "Currency exchange", source_currency: "EUR", currency: "RUB", amount: 1_000, foreign_amount: 100_000 },
+  ];
+  assert.deepEqual(currencyBalance.currencyBalances(transactions, date), { USD: 6_000, EUR: 2_600 });
+  assert.equal(currencyBalance.currencyConversionRate(transactions, date, "USD", "EUR").rate, 0.9);
+  assert.equal(currencyBalance.currencyConversionRate(transactions, date, "EUR", "RUB").rate, 100);
+  assert.equal(currencyBalance.exchangeRateHistory(transactions, date)["EUR:USD"][0].id, "cross");
+  assert.equal(currencyBalance.exchangeRateHistory(transactions, date).USD[0].id, "legacy");
+  assert.equal(currencyBalance.exchangeRate(transactions[2]), "1 RUB = 0.01 EUR");
+  assert.deepEqual(marketRates.pendingMarketPairs(transactions, date, []).map(({ key }) => key), ["exchange:USD", "exchange:EUR:USD", "exchange:RUB:EUR"]);
+  const categories = monthlySummary.buildMonthlyCategories(transactions, [], "2026-01", date);
+  assert.equal(categories.length, 1);
+  assert.equal(categories[0].amount, 900_000);
+});
+
 test("savings card limit follows income and stays between 1,000 and 5,000 rubles", () => {
   const base = {
     settings: { salaryConfigs: [{ effectiveFrom: "2026-01-01", amount: 9_000_000 }] },
@@ -93,9 +114,12 @@ test("planned expense estimate follows weekday and week of month, then falls bac
     { type: "planned_expense", date: "2026-09-10", category: "Badminton", amount: 9000000 },
     { type: "expense", date: "2026-09-11", category: "Badminton", amount: 8000000, exclude_from_statistics: true },
     { type: "expense", date: "2026-09-12", category: "Transport", amount: 500000 },
+    { type: "expense", date: "2026-09-03", category: "Badminton", amount: 123400, currency: "KGS" },
     { type: "expense", date: "2026-11-05", category: "Badminton", amount: 9000000 },
   ];
   assert.equal(plannedExpenseEstimate.averageExpenseAmount(transactions, "BADMINTON", "2026-10-01"), 1188000);
+  assert.equal(plannedExpenseEstimate.averageExpenseAmount(transactions, "BADMINTON", "2026-10-01", "KGS"), 123400);
+  assert.equal(plannedExpenseEstimate.averageExpenseAmount(transactions, "BADMINTON", "2026-10-01", "USD"), null);
   assert.equal(plannedExpenseEstimate.averageExpenseAmount(transactions, "Badminton", "2026-10-04"), 600000);
   assert.equal(plannedExpenseEstimate.averageExpenseAmount(transactions, "Badminton", "2026-10-08"), 2000000);
   assert.equal(plannedExpenseEstimate.averageExpenseAmount(transactions, "Badminton", "2026-10-15"), 1391000);

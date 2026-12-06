@@ -10,6 +10,7 @@ type EditTransactionModalProps = {
   open: boolean;
   currency?: string;
   isExchange: boolean;
+  exchangeSource: string;
   showPurchaseCurrency: boolean;
   purchaseCurrency: string;
   purchaseAmount: string;
@@ -41,7 +42,7 @@ type EditTransactionModalProps = {
 export function EditTransactionModal(props: EditTransactionModalProps) {
   const {
     open,
-    currency, isExchange, foreignAmount, onForeignAmountChange,
+    currency, isExchange, exchangeSource, foreignAmount, onForeignAmountChange,
     showPurchaseCurrency, purchaseCurrency, purchaseAmount, purchaseCurrencyOptions, onPurchaseCurrencyChange, onPurchaseAmountChange,
     amount,
     category,
@@ -123,7 +124,7 @@ export function EditTransactionModal(props: EditTransactionModalProps) {
           ) : null}
 
           <div style={{ minWidth: 0 }}>
-            <label htmlFor={`${fieldId}-amount`} style={{ display: "block", fontSize: 12, opacity: 0.8, marginBottom: 4 }}>{`Amount (${isExchange ? "RUB" : currency ?? "RUB"})`}</label>
+            <label htmlFor={`${fieldId}-amount`} style={{ display: "block", fontSize: 12, opacity: 0.8, marginBottom: 4 }}>{`Amount (${isExchange ? exchangeSource : currency ?? "RUB"})`}</label>
             <input
               id={`${fieldId}-amount`}
               data-edit-tx-amount
@@ -143,7 +144,7 @@ export function EditTransactionModal(props: EditTransactionModalProps) {
 
           {isExchange ? <label>Received ({currency})<input value={foreignAmount} onChange={(e) => onForeignAmountChange(e.target.value)} inputMode="decimal" style={{ width: "100%" }} /></label> : null}
           {showPurchaseCurrency ? <PurchaseCurrencyFields currency={purchaseCurrency} amount={purchaseAmount} sourceCurrency={currency ?? "RUB"}
-            extraCurrencies={purchaseCurrencyOptions} onCurrencyChange={onPurchaseCurrencyChange} onAmountChange={onPurchaseAmountChange} /> : null}
+            enabledCurrencies={purchaseCurrencyOptions} onCurrencyChange={onPurchaseCurrencyChange} onAmountChange={onPurchaseAmountChange} /> : null}
           <AutocompleteInput id={`${fieldId}-category`} label="Category" value={category} options={categoryOptions}
             onChange={onCategoryChange} placeholder="e.g. Groceries" onSubmit={onSubmit} />
 

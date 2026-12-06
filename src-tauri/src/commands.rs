@@ -408,7 +408,7 @@ pub fn set_date_format(app: AppHandle, date_format: String) -> Result<AppData, S
 }
 
 fn normalize_balance_currencies(currencies: Vec<String>) -> Result<Vec<String>, String> {
-    if currencies.len() > 100 { return Err("Too many currencies".into()); }
+    if currencies.len() > 256 { return Err("Too many currencies".into()); }
     let mut result = Vec::new();
     for currency in currencies {
         let currency = currency.trim().to_ascii_uppercase();
@@ -491,15 +491,23 @@ pub fn apply_daily_limit_carryover(
 }
 
 fn validate_transaction_currency(tx: &mut Transaction) -> Result<(), String> {
+    let is_exchange = matches!(tx.r#type, TxType::CurrencyExchange);
     if let Some(currency) = &mut tx.currency {
         *currency = currency.trim().to_ascii_uppercase();
-        if currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase()) || currency == "RUB" {
-            return Err("Currency must be a three-letter code other than RUB".into());
+        if currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase()) || (!is_exchange && currency == "RUB") {
+            return Err("Invalid currency code".into());
+        }
+    }
+    if let Some(source) = &mut tx.source_currency {
+        *source = source.trim().to_ascii_uppercase();
+        if !is_exchange || source.len() != 3 || !source.bytes().all(|b| b.is_ascii_uppercase()) {
+            return Err("Invalid source currency".into());
         }
     }
     match tx.r#type {
-        TxType::CurrencyExchange if tx.currency.is_none() || tx.foreign_amount.is_none_or(|v| v <= 0) => return Err("Enter the currency and received amount".into()),
-        TxType::Expense | TxType::Income if tx.currency.is_some() && tx.foreign_amount.is_none() && tx.debt_person.is_none() => {},
+        TxType::CurrencyExchange if tx.currency.is_none() || tx.foreign_amount.is_none_or(|v| v <= 0) || tx.debt_person.is_some() => return Err("Invalid exchange currency, amount or debt reference".into()),
+        TxType::CurrencyExchange if tx.currency.as_deref() == Some(tx.source_currency.as_deref().unwrap_or("RUB")) => return Err("Choose two different currencies".into()),
+        TxType::Expense | TxType::Income | TxType::PlannedExpense if tx.currency.is_some() && tx.foreign_amount.is_none() && tx.debt_person.is_none() => {},
         TxType::CurrencyExchange => {},
         _ if tx.currency.is_some() || tx.foreign_amount.is_some() => return Err("Invalid currency transaction".into()),
         _ => {},
@@ -1027,7 +1035,7 @@ fn parse_backup(raw: &str) -> Result<AppData, String> {
     if value["version"].as_i64() != Some(1) {
         return Err("backup version is not supported".to_string());
     }
-    let data: AppData = serde_json::from_value(value)
+    let mut data: AppData = serde_json::from_value(value)
         .map_err(|_| "backup contains invalid data".to_string())?;
 
     if data.recurring_payments.iter().any(|p| p.id.trim().is_empty() || p.title.trim().is_empty() || p.title.chars().count() > 120 || !(1..=100_000_000_000).contains(&p.amount) || parse_date(&p.start_date).map_or(true, |d| d.format("%Y-%m-%d").to_string() != p.start_date)) {
@@ -1092,9 +1100,8 @@ fn parse_backup(raw: &str) -> Result<AppData, String> {
             .map_err(|_| "backup contains invalid balance currencies".to_string())?;
         if &normalized != currencies { return Err("backup contains invalid balance currencies".to_string()); }
     }
-    for tx in &data.transactions {
-        let mut tx = tx.clone();
-        validate_transaction_currency(&mut tx).map_err(|_| "backup contains invalid currency transaction".to_string())?;
+    for tx in &mut data.transactions {
+        validate_transaction_currency(tx).map_err(|_| "backup contains invalid currency transaction".to_string())?;
     }
     if let Some(goal) = &data.savings_goal {
         if goal.title.trim().is_empty()
@@ -1167,7 +1174,7 @@ fn recurring_occurrences(data: &AppData, start: NaiveDate, end: NaiveDate) -> Ve
             result.push(Transaction {
                 id, date: date.format("%Y-%m-%d").to_string(), r#type: TxType::PlannedExpense,
                 amount: payment.amount, category: payment.title.clone(), note: "Recurring payment".into(),
-                currency: None, foreign_amount: None, purchase_currency: None, purchase_amount: None,
+                currency: None, source_currency: None, foreign_amount: None, purchase_currency: None, purchase_amount: None,
                 debt_person: None, debt_repaid_amount: None, was_planned: false, exclude_from_statistics: false,
             });
         }
@@ -1323,11 +1330,16 @@ fn calculate_daily_budget(data: &AppData, from: NaiveDate) -> Result<DailyBudget
                             balance_for_limit = checked_budget_sub(balance_for_limit, t.amount)?;
                         }
                     }
-                    TxType::CurrencyExchange => {
+                    TxType::CurrencyExchange if t.source_currency.as_deref().unwrap_or("RUB") == "RUB" => {
                         balance = checked_budget_sub(balance, t.amount)?;
                         balance_for_limit = checked_budget_sub(balance_for_limit, t.amount)?;
                     }
-                    TxType::Income | TxType::Expense | TxType::PlannedExpense => {}
+                    TxType::CurrencyExchange if t.currency.as_deref() == Some("RUB") => {
+                        let received = t.foreign_amount.unwrap_or_default();
+                        balance = checked_budget_add(balance, received)?;
+                        balance_for_limit = checked_budget_add(balance_for_limit, received)?;
+                    }
+                    TxType::Income | TxType::Expense | TxType::PlannedExpense | TxType::CurrencyExchange => {}
                 }
             }
         }
@@ -1337,10 +1349,8 @@ fn calculate_daily_budget(data: &AppData, from: NaiveDate) -> Result<DailyBudget
     let mut planned_reserve: i64 = 0;
     for t in &data.transactions {
         if let Ok(d) = parse_date(&t.date) {
-            if d >= start && d <= end {
-                if let TxType::PlannedExpense = t.r#type {
-                    planned_reserve = checked_budget_add(planned_reserve, t.amount)?;
-                }
+            if d >= start && d <= end && t.currency.is_none() && matches!(t.r#type, TxType::PlannedExpense) {
+                planned_reserve = checked_budget_add(planned_reserve, t.amount)?;
             }
         }
     }
@@ -1487,6 +1497,7 @@ mod tests {
             note: String::new(),
             currency: None,
             foreign_amount: None,
+            source_currency: None,
             purchase_currency: None,
             purchase_amount: None,
             debt_person: Some("Алексей".to_string()),
@@ -1505,6 +1516,12 @@ mod tests {
         let mut planned = debt_expense(30_000);
         planned.r#type = TxType::PlannedExpense;
         data.transactions = vec![income, planned];
+        let mut foreign_planned = data.transactions[1].clone();
+        foreign_planned.id = "foreign-planned".into();
+        foreign_planned.currency = Some("KGS".into());
+        foreign_planned.debt_person = None;
+        assert!(validate_transaction_currency(&mut foreign_planned).is_ok());
+        data.transactions.push(foreign_planned);
         data.salary_events.push(SalaryEvent {
             id: "next".to_string(),
             date: "2026-09-15".to_string(),
@@ -1559,9 +1576,35 @@ mod tests {
         });
         let result = calculate_daily_budget(&data, NaiveDate::from_ymd_opt(2026, 9, 5).unwrap()).unwrap();
         assert_eq!(result.available, 75_000);
+
+        let mut cross_exchange = data.transactions[1].clone();
+        cross_exchange.id = "cross-exchange".into();
+        cross_exchange.source_currency = Some(" usd ".into());
+        cross_exchange.currency = Some("EUR".into());
+        cross_exchange.amount = 100;
+        cross_exchange.foreign_amount = Some(90);
+        assert!(validate_transaction_currency(&mut cross_exchange).is_ok());
+        data.transactions.push(cross_exchange.clone());
+        let date = NaiveDate::from_ymd_opt(2026, 9, 5).unwrap();
+        assert_eq!(calculate_daily_budget(&data, date).unwrap().available, 75_000);
+
+        let mut into_rubles = cross_exchange.clone();
+        into_rubles.id = "into-rubles".into();
+        into_rubles.currency = Some("RUB".into());
+        into_rubles.foreign_amount = Some(9_000);
+        assert!(validate_transaction_currency(&mut into_rubles).is_ok());
+        data.transactions.push(into_rubles);
+        assert_eq!(calculate_daily_budget(&data, date).unwrap().available, 84_000);
+
+        cross_exchange.currency = Some("USD".into());
+        assert!(validate_transaction_currency(&mut cross_exchange).is_err());
+        data.transactions[4].source_currency = Some(" usd ".into());
         let json = serde_json::to_string(&data).unwrap();
         let restored = parse_backup(&json).unwrap();
+        assert!(restored.transactions[1].source_currency.is_none());
         assert_eq!(restored.transactions[3].currency.as_deref(), Some("EUR"));
+        assert_eq!(restored.transactions[4].source_currency.as_deref(), Some("USD"));
+        assert_eq!(restored.transactions[5].currency.as_deref(), Some("RUB"));
     }
 
     #[test]

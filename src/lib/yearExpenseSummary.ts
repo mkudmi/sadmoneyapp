@@ -1,6 +1,7 @@
 import type { Transaction } from "./api";
 import { normalizeCategoryInput } from "./category";
 import { capitalizeFirst } from "./text";
+import { isRubleExchangeOutflow } from "./currencyExchange";
 
 export type YearExpenseCategory = {
   category: string;
@@ -59,7 +60,7 @@ export function buildYearExpenseSummary(
 
   for (const transaction of transactions) {
     const isRubleExpense = transaction.type === "expense" && !transaction.currency;
-    if (transaction.exclude_from_statistics || (!isRubleExpense && transaction.type !== "currency_exchange") || transaction.amount <= 0) continue;
+    if (transaction.exclude_from_statistics || (!isRubleExpense && !isRubleExchangeOutflow(transaction)) || transaction.amount <= 0) continue;
     const txYear = transactionYear(transaction.date);
     const category = normalizeCategoryInput(transaction.category) || "No category";
 

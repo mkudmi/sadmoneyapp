@@ -13,6 +13,7 @@ export type Transaction = {
   category: string;
   note: string;
   currency?: string | null;
+  source_currency?: string | null;
   foreign_amount?: number | null;
   purchase_currency?: string | null;
   purchase_amount?: number | null;

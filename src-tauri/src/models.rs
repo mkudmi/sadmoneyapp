@@ -254,6 +254,9 @@ pub struct Transaction {
     pub note: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
+    /// Currency paid for an exchange. Older records implicitly paid in RUB.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_currency: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub foreign_amount: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

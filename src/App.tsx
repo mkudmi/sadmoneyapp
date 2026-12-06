@@ -2,11 +2,10 @@ import { RecurringPaymentsModal } from "./components/RecurringPaymentsModal";
 import { BalanceCurrencySettings } from "./components/BalanceCurrencySettings";
 import { CurrencyBudgetModal } from "./components/CurrencyBudgetModal";
 import { VisibleCurrencyBalances } from "./components/VisibleCurrencyBalances";
-import { PurchaseCurrencyFields } from "./components/PurchaseCurrencyFields";
-import { SelectInput } from "./components/SelectInput";
-import { balanceCurrencyOptions, defaultBalanceCurrencies, exchangeRate, recentCurrencyExchanges, POPULAR_CURRENCIES } from "./lib/currencyBalance";
+import { TransactionEntryDialog } from "./components/TransactionEntryDialog";
+import { balanceCurrencyOptions, defaultBalanceCurrencies, recentCurrencyExchanges } from "./lib/currencyBalance";
+import { exchangeRateKey, exchangeSourceCurrency, isRubleExchangeOutflow } from "./lib/currencyExchange";
 import { CurrencyHistoryModal } from "./components/CurrencyHistoryModal";
-import { AutocompleteInput } from "./components/AutocompleteInput";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -439,7 +438,8 @@ export default function App() {
     for (const t of [...viewData.transactions, ...recurringOccurrences]) {
       const cur = map.get(t.date) ?? { inc: 0, exp: 0 };
       if (t.type === "income" && !t.currency) cur.inc += t.amount;
-      if ((t.type === "expense" && !t.currency) || t.type === "planned_expense" || t.type === "currency_exchange") cur.exp += t.amount;
+      if (((t.type === "expense" || t.type === "planned_expense") && !t.currency) || isRubleExchangeOutflow(t)) cur.exp += t.amount;
+      if (t.type === "currency_exchange" && t.currency === "RUB") cur.inc += t.foreign_amount ?? 0;
       map.set(t.date, cur);
     }
 
@@ -484,6 +484,7 @@ export default function App() {
       .filter(
         (t) =>
           t.type === "planned_expense" &&
+          !t.currency &&
           t.date >= nextSalaryDate &&
           t.date <= selectedDate
       )
@@ -564,6 +565,7 @@ export default function App() {
   const [txModalDate, setTxModalDate] = useState<string>(today);
   const [txModalAmount, setTxModalAmount] = useState<string>("");
   const [txCurrency, setTxCurrency] = useState("RUB");
+  const [txSourceCurrency, setTxSourceCurrency] = useState("RUB");
   const [txForeignAmount, setTxForeignAmount] = useState("");
   const [purchaseCurrency, setPurchaseCurrency] = useState("");
   const [purchaseAmount, setPurchaseAmount] = useState("");
@@ -842,6 +844,10 @@ export default function App() {
   }, [expenseCategories]);
 
   const activeTxCategories = txModalType === "income" ? incomeCategories : expenseCategoriesWithDebt;
+  const enabledCurrencies = useMemo(
+    () => data?.settings.visibleBalanceCurrencies ?? defaultBalanceCurrencies(data?.transactions ?? [], today),
+    [data?.settings.visibleBalanceCurrencies, data?.transactions, today],
+  );
   const editTxOriginal = useMemo(
     () => (data?.transactions ?? []).find((t) => t.id === editTxModalId) ?? null,
     [data?.transactions, editTxModalId]
@@ -904,15 +910,11 @@ export default function App() {
     return Math.round(latestPaidVacationAverageReference.averageDailyPay * vacationModalRange.days);
   }, [latestPaidVacationAverageReference, vacationModalRange.days, vacationModalType]);
 
-  function txModalTitle(type: TxType) {
-    if (type === "currency_exchange") return "Currency exchange";
-    if (type === "income") return "Add income";
-    if (type === "planned_expense") return "Add planned expense";
-    return "Add expense";
-  }
-
   function openTxModal(type: TxType, date: string) {
-    setTxCurrency(type === "currency_exchange" ? "USD" : "RUB");
+    setTxSourceCurrency("RUB");
+    setTxCurrency(type === "currency_exchange"
+      ? (enabledCurrencies.includes("USD") ? "USD" : enabledCurrencies[0] ?? "")
+      : "RUB");
     setTxForeignAmount("");
     setPurchaseCurrency("");
     setPurchaseAmount("");
@@ -934,9 +936,9 @@ export default function App() {
   }
 
   function estimatePlannedExpenseAmount() {
-    const average = averageExpenseAmount(data?.transactions ?? [], txModalCategory, txModalDate);
+    const average = averageExpenseAmount(data?.transactions ?? [], txModalCategory, txModalDate, txCurrency);
     if (average === null) {
-      setTxModalEstimateMessage("No previous expenses in this category.");
+      setTxModalEstimateMessage(`No previous expenses in this category in ${txCurrency}.`);
       return;
     }
     setTxModalAmount((average / 100).toFixed(2).replace(/\.00$/, ""));
@@ -947,19 +949,19 @@ export default function App() {
     const category = txModalType === "currency_exchange" ? "Currency exchange" : normalizeCategoryInput(txModalCategory);
     const debtPerson = normalizeCategoryInput(txModalDebtPerson);
     const shouldUseDebtPerson = txModalType === "expense" && isDebtCategory(category);
-    if (!txModalAmount.trim()) return;
-    if (!category) return;
-    if (shouldUseDebtPerson && !debtPerson) return;
+    const amount = toKop(txModalAmount);
+    if (amount <= 0) return "Enter an amount greater than zero.";
+    if (!category) return "Enter a category.";
+    if (shouldUseDebtPerson && !debtPerson) return "Choose the person linked to this debt.";
 
     try {
-      const amount = toKop(txModalAmount);
-      if (amount <= 0) return;
-
       const currency = txCurrency.trim().toUpperCase();
-      if (txModalType === "currency_exchange" && (!/^[A-Z]{3}$/.test(currency) || currency === "RUB" || toKop(txForeignAmount) <= 0)) { alert("Enter a currency code and the received amount."); return; }
-      if (txModalType === "expense" && currency !== "RUB" && shouldUseDebtPerson) { alert("A foreign currency expense cannot be linked to a debt."); return; }
+      if (txModalType === "currency_exchange" && (!/^[A-Z]{3}$/.test(currency) || currency === txSourceCurrency || toKop(txForeignAmount) <= 0)) {
+        return "Choose two different currencies and enter the amount received.";
+      }
+      if (txModalType === "expense" && currency !== "RUB" && shouldUseDebtPerson) return "Choose RUB for a debt payment.";
       if (txModalType === "expense" && purchaseCurrency && (purchaseCurrency === currency || toKop(purchaseAmount) <= 0)) {
-        alert("Enter a positive purchase amount and choose a different currency."); return;
+        return "Enter a positive purchase amount and choose a different currency.";
       }
       const tx: Transaction = {
         id: "",
@@ -969,7 +971,8 @@ export default function App() {
         category,
         note: "",
         debt_person: shouldUseDebtPerson ? debtPerson : null,
-        currency: txModalType === "currency_exchange" || ((txModalType === "expense" || txModalType === "income") && currency !== "RUB") ? currency : null,
+        currency: currency === "RUB" && txModalType !== "currency_exchange" ? null : currency,
+        source_currency: txModalType === "currency_exchange" && txSourceCurrency !== "RUB" ? txSourceCurrency : null,
         foreign_amount: txModalType === "currency_exchange" ? toKop(txForeignAmount) : null,
         purchase_currency: txModalType === "expense" ? purchaseCurrency || null : null,
         purchase_amount: txModalType === "expense" && purchaseCurrency ? toKop(purchaseAmount) : null,
@@ -1005,8 +1008,8 @@ export default function App() {
       const updated = await api.addTransaction(tx);
       setData(updated);
       closeTxModal();
-    } catch (err) {
-      alert(String(err));
+    } catch {
+      return "Unable to save the transaction. Try again.";
     }
   }
 
@@ -2045,7 +2048,7 @@ export default function App() {
           today={today}
         />}
         <VisibleCurrencyBalances transactions={data?.transactions ?? []} today={today} dateFormat={dateFormat}
-          currencies={data?.settings.visibleBalanceCurrencies ?? defaultBalanceCurrencies(data?.transactions ?? [], today)} />
+          currencies={enabledCurrencies} />
         </div>
         {recurringError && <p role="alert">Unable to load recurring payments. Try changing the month or reopening the app.</p>}
         <SelectedDateTransactionsList
@@ -2658,7 +2661,7 @@ export default function App() {
 
       {balanceSettingsOpen ? <BalanceCurrencySettings
         options={[...new Set([...balanceCurrencyOptions(data?.transactions ?? [], today), ...(data?.settings.visibleBalanceCurrencies ?? [])])].sort()}
-        selected={data?.settings.visibleBalanceCurrencies ?? defaultBalanceCurrencies(data?.transactions ?? [], today)}
+        selected={enabledCurrencies}
         onClose={() => setBalanceSettingsOpen(false)}
         onSave={async (currencies) => { setData(await api.setVisibleBalanceCurrencies(currencies)); }} /> : null}
       <CurrencyHistoryModal marketRates={marketRates} open={currencyHistoryOpen} transactions={data?.transactions ?? []} today={today} dateFormat={dateFormat} onClose={() => setCurrencyHistoryOpen(false)} />
@@ -2670,127 +2673,47 @@ export default function App() {
         onClose={() => setCurrencyBudgetOpen(false)} />}
 
       {txModalOpen ? (
-        <div
-          className="modal-backdrop"
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "rgba(0,0,0,0.35)",
-            zIndex: 5000,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 16,
+        <TransactionEntryDialog
+          type={txModalType}
+          date={txModalDate}
+          dateFormat={dateFormat}
+          amount={txModalAmount}
+          currency={txCurrency}
+          sourceCurrency={txSourceCurrency}
+          foreignAmount={txForeignAmount}
+          category={txModalCategory}
+          categoryOptions={txCategoryOptions}
+          enabledCurrencies={enabledCurrencies}
+          lastExchange={txModalType === "currency_exchange"
+            ? recentCurrencyExchanges(data?.transactions ?? [], txModalDate, true)[exchangeRateKey(txCurrency, txSourceCurrency)]?.[0]
+            : undefined}
+          estimateMessage={txModalEstimateMessage}
+          debtPerson={txModalDebtPerson}
+          debtPeople={debtPeople}
+          purchaseCurrency={purchaseCurrency}
+          purchaseAmount={purchaseAmount}
+          onAmountChange={setTxModalAmount}
+          onCurrencyChange={(value) => {
+            setTxCurrency(value);
+            setTxModalEstimateMessage("");
+            if (purchaseCurrency === value) setPurchaseCurrency(txCurrency);
           }}
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeTxModal();
+          onForeignAmountChange={setTxForeignAmount}
+          onSourceCurrencyChange={(value) => {
+            setTxSourceCurrency(value);
+            if (value === txCurrency) setTxCurrency(txSourceCurrency);
           }}
-        >
-          <div
-            className="modal-panel"
-            style={{
-              width: "min(520px, 100%)",
-              padding: 12,
-              maxHeight: "90vh",
-              overflowY: "auto",
-            }}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-              <b style={{ fontSize: 14 }}>
-                {txModalTitle(txModalType)}  -  {formatDateForDisplay(txModalDate, dateFormat)}
-              </b>
-              <button onClick={closeTxModal} aria-label={"Close"} className="icon-button">
-                <AppIcon name="close" />
-              </button>
-            </div>
-
-            <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "1fr", gap: 10 }}>
-              {txModalType === "planned_expense" ? (
-                <AutocompleteInput label="Category" value={txModalCategory} options={txCategoryOptions} autoFocus
-                  onChange={(value) => { setTxModalCategory(value); setTxModalEstimateMessage(""); }} placeholder="e.g. Groceries" />
-              ) : null}
-              <div style={{ minWidth: 0 }}>
-                <label htmlFor="tx-modal-amount" style={{ display: "block", fontSize: 12, opacity: 0.8, marginBottom: 4 }}>{txModalType === "currency_exchange" ? "Spent (RUB)" : `Amount (${(txModalType === "expense" || txModalType === "income") ? txCurrency : "RUB"})`}</label>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <input
-                    id="tx-modal-amount"
-                    autoFocus={txModalType !== "planned_expense"}
-                    value={txModalAmount}
-                    onChange={(e) => setTxModalAmount(e.target.value)}
-                    placeholder={txModalType === "income" ? "1000" : "100"}
-                    inputMode="decimal"
-                    style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: 8, borderRadius: 8, border: "1px solid #ddd" }}
-                  />
-                  {txModalType === "planned_expense" ? (
-                    <button type="button" className="icon-button" style={{ minWidth: 34, padding: 0 }}
-                      onClick={estimatePlannedExpenseAmount} disabled={!normalizeCategoryInput(txModalCategory)}
-                      aria-label="Estimate amount from previous expenses" title="Estimate using the planned date and previous expenses">
-                      <AppIcon name="sparkles" />
-                    </button>
-                  ) : null}
-                </div>
-                {txModalType === "planned_expense" && txModalEstimateMessage ? (
-                  <div role="status" style={{ marginTop: 4, fontSize: 11, opacity: 0.75 }}>{txModalEstimateMessage}</div>
-                ) : null}
-              </div>
-
-              {txModalType === "currency_exchange" ? <>
-                <SelectInput label="Currency code" value={txCurrency} onChange={setTxCurrency}
-                  options={[...new Set([...POPULAR_CURRENCIES, ...(data?.transactions ?? []).flatMap((t) => t.currency ? [t.currency] : [])])]} />
-                {(() => {
-                  const last = recentCurrencyExchanges(data?.transactions ?? [], txModalDate)[txCurrency]?.[0];
-                  return last ? <div style={{ fontSize: 12, opacity: 0.75 }}>Last rate: {exchangeRate(last)} · {formatDateForDisplay(last.date, dateFormat)}</div> : <div style={{ fontSize: 12, opacity: 0.75 }}>No previous exchanges for {txCurrency}.</div>;
-                })()}
-                <label>Amount received
-                  <input value={txForeignAmount} onChange={(e) => setTxForeignAmount(e.target.value)} inputMode="decimal" style={{ width: "100%" }} />
-                </label>
-              </> : null}
-              {txModalType === "expense" || txModalType === "income" ? <SelectInput
-                label={txModalType === "income" ? "Income currency" : "Expense currency"} value={txCurrency} onChange={(value) => {
-                  setTxCurrency(value);
-                  if (purchaseCurrency === value) setPurchaseCurrency(value === "ILS" ? "USD" : "ILS");
-                }}
-                options={["RUB", ...[...new Set([
-                  ...(txModalType === "income" ? POPULAR_CURRENCIES : []),
-                  ...(data?.transactions ?? []).filter((t) => (t.type === "currency_exchange" || t.type === "income") && t.date <= txModalDate && t.currency).map((t) => t.currency!),
-                ])].sort()]} /> : null}
-              {txModalType === "expense" ? <PurchaseCurrencyFields currency={purchaseCurrency} amount={purchaseAmount} sourceCurrency={txCurrency}
-                extraCurrencies={(data?.transactions ?? []).flatMap((t) => [t.currency, t.purchase_currency].filter((c): c is string => Boolean(c)))}
-                onCurrencyChange={setPurchaseCurrency} onAmountChange={setPurchaseAmount} /> : null}
-              {txModalType !== "planned_expense" && txModalType !== "currency_exchange" ? <AutocompleteInput label="Category" value={txModalCategory} options={txCategoryOptions}
-                onChange={setTxModalCategory} placeholder={txModalType === "income" ? "e.g. Salary" : "e.g. Groceries"} />
-                : null}
-              {txModalType === "expense" && isDebtCategory(txModalCategory) ? (
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 4 }}>{"To whom"}</div>
-                  <select
-                    value={txModalDebtPerson}
-                    onChange={(e) => setTxModalDebtPerson(e.target.value)}
-                    style={{ width: "100%", boxSizing: "border-box", padding: 8, borderRadius: 8, border: "1px solid #ddd" }}
-                  >
-                    <option value="">{"Select person"}</option>
-                    {debtPeople.map((person) => (
-                      <option key={person} value={person}>
-                        {person}
-                      </option>
-                    ))}
-                  </select>
-                  {debtPeople.length === 0 ? (
-                    <div style={{ marginTop: 4, fontSize: 11, opacity: 0.75 }}>
-                      {"Add a debt in the Debts card first."}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 12 }}>
-              <button onClick={closeTxModal}>{"Cancel"}</button>
-              <button onClick={submitTxModal}>{txModalTitle(txModalType)}</button>
-            </div>
-          </div>
-        </div>
+          onCategoryChange={(value) => {
+            setTxModalCategory(value);
+            setTxModalEstimateMessage("");
+          }}
+          onDebtPersonChange={setTxModalDebtPerson}
+          onPurchaseCurrencyChange={setPurchaseCurrency}
+          onPurchaseAmountChange={setPurchaseAmount}
+          onEstimate={estimatePlannedExpenseAmount}
+          onSubmit={submitTxModal}
+          onClose={closeTxModal}
+        />
       ) : null}
 
       {debtModalOpen ? (
@@ -2881,8 +2804,9 @@ export default function App() {
         showPurchaseCurrency={editTxOriginal?.type === "expense"}
         purchaseCurrency={editPurchaseCurrency} purchaseAmount={editPurchaseAmount}
         onPurchaseCurrencyChange={setEditPurchaseCurrency} onPurchaseAmountChange={setEditPurchaseAmount}
-        purchaseCurrencyOptions={(data?.transactions ?? []).flatMap((t) => [t.currency, t.purchase_currency].filter((c): c is string => Boolean(c)))}
+        purchaseCurrencyOptions={enabledCurrencies}
         isExchange={editTxOriginal?.type === "currency_exchange"}
+        exchangeSource={editTxOriginal ? exchangeSourceCurrency(editTxOriginal) : "RUB"}
         foreignAmount={editForeignAmount}
         onForeignAmountChange={setEditForeignAmount}
         showWasPlanned={editTxOriginal?.type === "expense" && !editTxOriginal.currency}

@@ -3,6 +3,7 @@ import { AppData } from "../lib/api";
 import { formatDateForDisplay, parseYmdLocal, ymFromYmd } from "../lib/date";
 import type { DateFormat } from "../lib/date";
 import { rub } from "../lib/money";
+import { isRubleExchangeOutflow } from "../lib/currencyExchange";
 import { monthlyForeignExpenseTotals, monthlyForeignIncomeTotals } from "../lib/monthlySummary";
 import type { MonthlyCategory } from "../lib/monthlySummary";
 import { getLatestPaidVacationAverageReference } from "../lib/russianVacation";
@@ -45,7 +46,7 @@ export function GeneralStatsSurface(props: GeneralStatsSurfaceProps) {
       if (ymFromYmd(t.date) !== monthKey) continue;
       if (t.date > today) continue;
       if (t.type === "income" && !t.currency) inc += t.amount;
-      if ((t.type === "expense" && !t.currency) || t.type === "currency_exchange") exp += t.amount;
+      if ((t.type === "expense" && !t.currency) || isRubleExchangeOutflow(t)) exp += t.amount;
     }
 
     for (const s of data.salaryEvents ?? []) {

@@ -3,6 +3,7 @@ import { formatDateForDisplay } from "../lib/date";
 import type { DateFormat } from "../lib/date";
 import { rub } from "../lib/money";
 import { exchangeRate } from "../lib/currencyBalance";
+import { formatExchangeAmounts } from "../lib/currencyExchange";
 import { AppIcon } from "./AppIcon";
 
 type SelectedDateTransactionsListProps = {
@@ -107,7 +108,8 @@ export function SelectedDateTransactionsList(props: SelectedDateTransactionsList
           >
             <div className="transaction-row-content">
               <div className="transaction-row-amount">
-                <b>{t.type === "income" ? "+" : t.type === "planned_expense" ? "P" : "−"} {(t.type === "expense" || t.type === "income") && t.currency ? `${(t.amount / 100).toLocaleString("ru-RU")} ${t.currency}` : rub(t.amount)}{t.type === "currency_exchange" ? ` → ${((t.foreign_amount ?? 0) / 100).toLocaleString("ru-RU")} ${t.currency}` : ""}</b>
+                <b>{t.type === "income" ? "+" : t.type === "planned_expense" ? "P" : "−"} {t.type === "currency_exchange"
+                  ? formatExchangeAmounts(t) : t.currency ? `${(t.amount / 100).toLocaleString("ru-RU")} ${t.currency}` : rub(t.amount)}</b>
               </div>
               {t.type === "currency_exchange" ? <div className="transaction-row-note">{exchangeRate(t)}</div> : null}
               {t.purchase_currency && t.purchase_amount ? <div className="transaction-row-note">Purchase: {(t.purchase_amount / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} {t.purchase_currency}</div> : null}

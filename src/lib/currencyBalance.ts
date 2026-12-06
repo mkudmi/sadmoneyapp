@@ -1,12 +1,16 @@
 import type { Transaction } from "./api";
-
-export const POPULAR_CURRENCIES = ["USD", "EUR", "CNY", "GBP", "JPY", "CHF", "AED", "TRY", "THB", "ILS", "KZT", "GEL", "AMD"] as const;
+import { foreignCurrencyCodes } from "./currencyCatalog";
+import { exchangeRateKey, exchangeSourceCurrency } from "./currencyExchange";
 
 export function currencyBalances(transactions: Transaction[], throughDate: string): Record<string, number> {
   const balances: Record<string, number> = {};
   for (const tx of transactions) {
     if (!tx.currency || tx.date > throughDate) continue;
-    if (tx.type === "currency_exchange") balances[tx.currency] = (balances[tx.currency] ?? 0) + (tx.foreign_amount ?? 0);
+    if (tx.type === "currency_exchange") {
+      const paid = exchangeSourceCurrency(tx);
+      if (paid !== "RUB") balances[paid] = (balances[paid] ?? 0) - tx.amount;
+      if (tx.currency !== "RUB") balances[tx.currency] = (balances[tx.currency] ?? 0) + (tx.foreign_amount ?? 0);
+    }
     if (tx.type === "income") balances[tx.currency] = (balances[tx.currency] ?? 0) + tx.amount;
     if (tx.type === "expense") balances[tx.currency] = (balances[tx.currency] ?? 0) - tx.amount;
   }
@@ -14,13 +18,14 @@ export function currencyBalances(transactions: Transaction[], throughDate: strin
 }
 
 /** Newest first; entries on the same date follow their saved order. */
-export function recentCurrencyExchanges(transactions: Transaction[], throughDate?: string): Record<string, Transaction[]> {
+export function recentCurrencyExchanges(transactions: Transaction[], throughDate?: string, byPair = false): Record<string, Transaction[]> {
   const groups: Record<string, Transaction[]> = {};
   transactions.map((tx, index) => ({ tx, index }))
     .filter(({ tx }) => tx.type === "currency_exchange" && tx.currency && (tx.foreign_amount ?? 0) > 0 && (!throughDate || tx.date <= throughDate))
     .sort((a, b) => b.tx.date.localeCompare(a.tx.date) || b.index - a.index)
     .forEach(({ tx }) => {
-      const group = groups[tx.currency!] ??= [];
+      const key = byPair ? exchangeRateKey(tx.currency!, exchangeSourceCurrency(tx)) : tx.currency!;
+      const group = groups[key] ??= [];
       if (group.length < 5) group.push(tx);
     });
   return groups;
@@ -48,14 +53,15 @@ export function previousDayRate(points: ExchangeRatePoint[]): ExchangeRatePoint 
   return undefined;
 }
 
-/** Actual RUB exchange rates in saved chronological order. */
+/** Actual exchange rates (paid per received) in saved chronological order. */
 export function exchangeRateHistory(transactions: Transaction[], throughDate: string): Record<string, ExchangeRatePoint[]> {
   const groups: Record<string, ExchangeRatePoint[]> = {};
   transactions.map((tx, index) => ({ tx, index }))
-    .filter(({ tx }) => tx.type === "currency_exchange" && tx.currency && tx.currency !== "RUB" && tx.date <= throughDate && tx.amount > 0 && (tx.foreign_amount ?? 0) > 0)
+    .filter(({ tx }) => tx.type === "currency_exchange" && tx.currency && tx.date <= throughDate && tx.amount > 0 && (tx.foreign_amount ?? 0) > 0)
     .sort((a, b) => a.tx.date.localeCompare(b.tx.date) || a.index - b.index)
     .forEach(({ tx }) => {
-      (groups[tx.currency!] ??= []).push({ id: tx.id, date: tx.date, rate: tx.amount / tx.foreign_amount! });
+      const key = exchangeRateKey(tx.currency!, exchangeSourceCurrency(tx));
+      (groups[key] ??= []).push({ id: tx.id, date: tx.date, rate: tx.amount / tx.foreign_amount! });
     });
   return groups;
 }
@@ -84,9 +90,15 @@ export function impliedRubRateHistory(transactions: Transaction[], throughDate: 
   for (const { tx } of events) {
     let changedSource: string;
     let changedTarget: string | undefined;
-    if (tx.type === "currency_exchange" && tx.currency && tx.currency !== "RUB" && tx.amount > 0 && (tx.foreign_amount ?? 0) > 0) {
-      changedSource = tx.currency;
-      direct.set(changedSource, tx.amount / tx.foreign_amount!);
+    if (tx.type === "currency_exchange" && tx.currency && tx.amount > 0 && (tx.foreign_amount ?? 0) > 0) {
+      const paid = exchangeSourceCurrency(tx);
+      if (paid === "RUB") {
+        changedSource = tx.currency;
+        direct.set(changedSource, tx.amount / tx.foreign_amount!);
+      } else if (tx.currency === "RUB") {
+        changedSource = paid;
+        direct.set(changedSource, tx.foreign_amount! / tx.amount);
+      } else continue;
     } else if (tx.type === "expense" && tx.currency && tx.currency !== "RUB" && tx.purchase_currency && tx.purchase_currency !== "RUB" && tx.purchase_currency !== tx.currency && tx.amount > 0 && (tx.purchase_amount ?? 0) > 0) {
       changedSource = tx.currency;
       changedTarget = tx.purchase_currency;
@@ -106,10 +118,18 @@ export function impliedRubRateHistory(transactions: Transaction[], throughDate: 
 export function exchangeRate(tx: Transaction): string {
   if (!tx.currency || !tx.foreign_amount || tx.foreign_amount <= 0) return "";
   const rate = (tx.amount / tx.foreign_amount).toLocaleString("en-US", { maximumFractionDigits: 6 });
-  return `1 ${tx.currency} = ${rate} RUB`;
+  return `1 ${tx.currency} = ${rate} ${exchangeSourceCurrency(tx)}`;
 }
 
 export type CrossRate = { source: string; target: string; rate: number; date: string };
+
+export function recentExchangeRates(transactions: Transaction[], throughDate: string): CrossRate[] {
+  return Object.values(recentCurrencyExchanges(transactions, throughDate, true)).flatMap(([tx]) =>
+    tx.currency && tx.amount > 0 && tx.foreign_amount
+      ? [{ source: exchangeSourceCurrency(tx), target: tx.currency, rate: tx.foreign_amount / tx.amount, date: tx.date }]
+      : [],
+  );
+}
 
 /** Rates are inferred from the most recent recorded expense for each currency pair. */
 export function recentCrossRates(transactions: Transaction[], throughDate: string): CrossRate[] {
@@ -128,10 +148,7 @@ export function recentCrossRates(transactions: Transaction[], throughDate: strin
 
 /** Most recent recorded rates reachable from RUB, with direct conversions preferred. */
 export function rubCurrencyRates(transactions: Transaction[], throughDate: string): CrossRate[] {
-  const exchanges = Object.entries(recentCurrencyExchanges(transactions, throughDate)).flatMap(([currency, items]) => {
-    const tx = items[0];
-    return tx.amount > 0 && tx.foreign_amount ? [{ source: "RUB", target: currency, rate: tx.foreign_amount / tx.amount, date: tx.date }] : [];
-  });
+  const exchanges = recentExchangeRates(transactions, throughDate);
   const edges = [...exchanges, ...recentCrossRates(transactions, throughDate)]
     .flatMap((rate) => [rate, { source: rate.target, target: rate.source, rate: 1 / rate.rate, date: rate.date }])
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -152,10 +169,7 @@ export function rubCurrencyRates(transactions: Transaction[], throughDate: strin
 /** Find a recorded conversion path, preferring the fewest currency pairs. */
 export function currencyConversionRate(transactions: Transaction[], throughDate: string, source: string, target: string): CrossRate | null {
   if (source === target) return { source, target, rate: 1, date: throughDate };
-  const exchanges = Object.entries(recentCurrencyExchanges(transactions, throughDate)).flatMap(([currency, items]) => {
-    const tx = items[0];
-    return currency !== "RUB" && tx.amount > 0 && tx.foreign_amount ? [{ source: "RUB", target: currency, rate: tx.foreign_amount / tx.amount, date: tx.date }] : [];
-  });
+  const exchanges = recentExchangeRates(transactions, throughDate);
   const edges = [...exchanges, ...recentCrossRates(transactions, throughDate)]
     .flatMap((item) => [item, { source: item.target, target: item.source, rate: 1 / item.rate, date: item.date }])
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -175,8 +189,8 @@ export function currencyConversionRate(transactions: Transaction[], throughDate:
 }
 
 export function balanceCurrencyOptions(transactions: Transaction[], throughDate: string): string[] {
-  const observed = transactions.filter((tx) => tx.date <= throughDate).flatMap((tx) => [tx.currency, tx.purchase_currency].filter((value): value is string => Boolean(value) && value !== "RUB"));
-  return [...new Set([...POPULAR_CURRENCIES, ...observed])].sort();
+  const observed = transactions.filter((tx) => tx.date <= throughDate).flatMap((tx) => [tx.currency, tx.source_currency, tx.purchase_currency].filter((value): value is string => Boolean(value) && value !== "RUB"));
+  return [...new Set([...foreignCurrencyCodes, ...observed])].sort();
 }
 
 export function defaultBalanceCurrencies(transactions: Transaction[], throughDate: string): string[] {

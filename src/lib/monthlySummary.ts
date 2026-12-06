@@ -1,6 +1,7 @@
 import type { SalaryEvent, Transaction } from "./api";
 import { ymFromYmd } from "./date";
 import { normalizeCategoryInput } from "./category";
+import { isRubleExchangeOutflow } from "./currencyExchange";
 
 export type MonthlyCategory = {
   category: string;
@@ -26,7 +27,7 @@ export function buildMonthlyCategories(
     if (tx.exclude_from_statistics) continue;
     if (ymFromYmd(tx.date) !== monthKey || tx.date > today) continue;
     if (tx.type === "currency_exchange") {
-      add("expense", normalizeCategoryInput(tx.category) || "Currency exchange", tx.amount);
+      if (isRubleExchangeOutflow(tx)) add("expense", normalizeCategoryInput(tx.category) || "Currency exchange", tx.amount);
       continue;
     }
     if (tx.type !== "income" && tx.type !== "expense") continue;

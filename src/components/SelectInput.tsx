@@ -4,9 +4,9 @@ import { useDropdownPlacement } from "../hooks/useDropdownPlacement";
 import { useDismissible } from "../hooks/useDismissible";
 import { AppIcon } from "./AppIcon";
 
-type Props = { label: string; value: string; options: readonly string[]; onChange: (value: string) => void };
+type Props = { label: string; value: string; options: readonly string[]; placeholder?: string; onChange: (value: string) => void };
 
-export function SelectInput({ label, value, options, onChange }: Props) {
+export function SelectInput({ label, value, options, placeholder, onChange }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -54,7 +54,7 @@ export function SelectInput({ label, value, options, onChange }: Props) {
           event.preventDefault(); event.stopPropagation(); setOpen(false);
         }
       }}>
-      <span>{value}</span><AppIcon name="chevronDown" />
+      <span>{value || placeholder}</span><AppIcon name="chevronDown" />
     </button>
     {open ? createPortal(<div ref={listRef} data-select-id={id} id={`${id}-list`} role="listbox" aria-labelledby={`${id}-label`} className="menu-pop autocomplete-options" style={dropdownStyle}
       onMouseDown={(event) => event.preventDefault()}>

@@ -18,7 +18,10 @@ export function CurrencyRateChart({ marketRates, transactions, today, dateFormat
   const crossRates = crossRateHistory(transactions, today);
   const impliedRates = impliedRubRateHistory(transactions, today);
   const series = [
-    ...Object.entries(exchanges).map(([currency, points]) => ({ key: `exchange:${currency}`, source: currency, target: "RUB", points, kind: "exchange" })),
+    ...Object.entries(exchanges).map(([pair, points]) => {
+      const [source, target = "RUB"] = pair.split(":");
+      return { key: `exchange:${pair}`, source, target, points, kind: "exchange" };
+    }),
     ...Object.entries(impliedRates).map(([pair, points]) => {
       const [source, via] = pair.split(":");
       return { key: `implied:${pair}`, source, target: "RUB", points, kind: `estimated via ${via}` };
@@ -83,7 +86,7 @@ export function CurrencyRateChart({ marketRates, transactions, today, dateFormat
       <div style={{ marginTop: 8, fontSize: 12, color: change === null || change === 0 ? "inherit" : beneficial ? "#138a36" : "var(--danger)" }}>
         {change === null ? "Add an operation on another day to compare rates." : change === 0 ? "Unchanged from previous day" : <><b>{change > 0 ? "↑" : "↓"} {Math.abs(change).toLocaleString("ru-RU", { maximumFractionDigits: 2 })}% · {beneficial ? "More favorable" : "Less favorable"}</b><span style={{ color: "var(--text-muted, inherit)", opacity: 0.75 }}> vs previous day</span></>}
       </div>
-      <div style={{ fontSize: 11, opacity: 0.65, marginTop: 3 }}>{current.kind === "purchase" ? `More ${current.target} per ${current.source} is favorable` : `Fewer RUB per ${current.source} is favorable`}</div>
+      <div style={{ fontSize: 11, opacity: 0.65, marginTop: 3 }}>{current.kind === "purchase" ? `More ${current.target} per ${current.source} is favorable` : `Fewer ${current.target} per ${current.source} is favorable`}</div>
       {marketPoints.length > 0 && <div style={{ fontSize: 12, marginTop: 6 }}>Market: <b>{formatRate(marketPoints[marketPoints.length - 1].rate)} {current.target}</b> / {current.source} · {formatDateForDisplay(marketPoints[marketPoints.length - 1].date, dateFormat)}</div>}
       {marketChange !== null && <div style={{ fontSize: 12, marginTop: 3, color: marketChange === 0 ? "inherit" : marketBeneficial ? "#138a36" : "var(--danger)" }}>
         {marketChange === 0 ? "Equal to market rate" : <><b>{marketChange > 0 ? "↑" : "↓"} {Math.abs(marketChange).toLocaleString("ru-RU", { maximumFractionDigits: 2 })}% · {marketBeneficial ? "More favorable" : "Less favorable"}</b><span style={{ color: "var(--text-muted, inherit)", opacity: 0.75 }}> vs market rate</span></>}

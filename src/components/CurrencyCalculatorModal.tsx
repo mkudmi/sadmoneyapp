@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import type { Transaction } from "../lib/api";
 import type { DateFormat } from "../lib/date";
 import { formatDateForDisplay } from "../lib/date";
-import { currencyConversionRate, recentCrossRates, recentCurrencyExchanges } from "../lib/currencyBalance";
+import { currencyConversionRate, recentCrossRates, recentExchangeRates } from "../lib/currencyBalance";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { AppIcon } from "./AppIcon";
 import { SelectInput } from "./SelectInput";
@@ -12,9 +12,9 @@ type Props = { transactions: Transaction[]; today: string; dateFormat: DateForma
 export function CurrencyCalculatorModal({ transactions, today, dateFormat, onClose }: Props) {
   const ref = useDialogFocus(true, "#currency-calculator-amount");
   const titleId = useId();
-  const exchangeCurrencies = Object.keys(recentCurrencyExchanges(transactions, today));
+  const exchanges = recentExchangeRates(transactions, today);
   const crossRates = recentCrossRates(transactions, today);
-  const currencies = [...new Set(["RUB", ...exchangeCurrencies, ...crossRates.flatMap(({ source, target }) => [source, target])])].sort();
+  const currencies = [...new Set(["RUB", ...[...exchanges, ...crossRates].flatMap(({ source, target }) => [source, target])])].sort();
   const [from, setFrom] = useState("RUB");
   const [to, setTo] = useState(() => currencies.find((currency) => currency !== "RUB") ?? "RUB");
   const [amount, setAmount] = useState("1");

@@ -14,6 +14,7 @@
   --danger: #b91c1c;
   --shadow: 0 12px 36px rgba(17, 34, 68, 0.12);
   --radius: 16px;
+  --ui-font-size: 12px;
 }
 
 * {
@@ -37,7 +38,7 @@ body {
 }
 
 .app-shell *:not(.summary-title) {
-  font-size: 12px !important;
+  font-size: var(--ui-font-size) !important;
 }
 
 .app-shell {
@@ -841,6 +842,419 @@ select {
   box-shadow: 0 18px 42px rgba(16, 27, 45, 0.26);
 }
 
+.transaction-entry-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.transaction-entry {
+  display: flex;
+  flex-direction: column;
+  width: min(510px, 100%);
+  max-height: calc(100vh - 32px);
+  min-height: 0;
+}
+
+.transaction-entry[data-planned="true"] {
+  min-height: min(330px, calc(100vh - 32px));
+}
+
+.transaction-entry-header {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.transaction-entry-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #eaf7f5;
+  color: var(--brand);
+}
+
+.transaction-entry .transaction-entry-header h2 {
+  margin: 0 0 3px;
+  font-size: 17px !important;
+  line-height: 1.3;
+}
+
+.transaction-entry-header time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-entry-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.transaction-entry-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.transaction-entry-body {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 18px 16px;
+  border: 0;
+}
+
+.transaction-entry-money,
+.transaction-entry-message,
+.transaction-entry .purchase-currency-fields {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.transaction-entry-money-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+
+.transaction-entry-field,
+.transaction-entry .purchase-currency-amount {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.transaction-entry-amount {
+  display: flex;
+  gap: 6px;
+}
+
+.transaction-entry-body input:not([type="checkbox"]),
+.transaction-entry-body .select-input-trigger {
+  width: 100%;
+  min-width: 0;
+  min-height: 37px;
+  border-radius: 9px;
+}
+
+.transaction-entry-money input {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.transaction-entry input[type="checkbox"] {
+  accent-color: var(--brand);
+}
+
+.transaction-entry-estimate {
+  flex: 0 0 37px;
+  padding: 0;
+  color: var(--brand);
+}
+
+.transaction-entry-estimate:disabled {
+  opacity: 0.5;
+}
+
+.transaction-entry-note,
+.transaction-entry-message {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.transaction-entry-note {
+  margin-top: 9px;
+}
+
+.transaction-entry-footer {
+  display: grid;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.transaction-entry-footer > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.transaction-entry-footer p {
+  margin: 0;
+  color: var(--danger);
+  line-height: 1.4;
+}
+
+.transaction-entry-footer .transaction-entry-save {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: white;
+  font-weight: 600;
+}
+
+.transaction-entry-save:disabled {
+  opacity: 0.6;
+}
+
+@media (max-width: 440px) {
+  .transaction-entry-backdrop { padding: 10px; }
+  .transaction-entry { max-height: calc(100vh - 20px); }
+  .transaction-entry-header, .transaction-entry-body, .transaction-entry-footer { padding-inline: 12px; }
+}
+
+.currency-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.currency-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(640px, 100%);
+  height: min(600px, calc(100vh - 32px));
+  padding: 18px;
+}
+
+.currency-settings-header,
+.currency-settings-footer,
+.currency-settings-footer > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.currency-settings .currency-settings-header h2 {
+  margin: 0;
+  font-size: 18px !important;
+  line-height: 1.3;
+}
+
+.currency-settings-header p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.currency-settings-search {
+  display: grid;
+  gap: 5px;
+  font-weight: 500;
+}
+
+.currency-settings-search input {
+  width: 100%;
+  font-weight: 400;
+}
+
+.currency-settings-browser {
+  display: grid;
+  grid-template-columns: 164px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.currency-settings-regions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  padding: 7px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  background: var(--bg);
+  border-inline-end: 1px solid var(--line);
+}
+
+.currency-settings-regions button {
+  flex-shrink: 0;
+  min-height: 33px;
+  padding: 6px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  line-height: 1.35;
+  text-align: start;
+}
+
+.currency-settings-regions button:hover {
+  background: var(--surface-solid);
+  color: var(--text);
+  box-shadow: none;
+  transform: none;
+}
+
+.currency-settings-regions button[aria-pressed="true"] {
+  border-color: var(--line);
+  background: var(--surface-solid);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.currency-settings-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-gutter: stable;
+  padding: 0 8px 8px;
+}
+
+.currency-settings-list h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 10px 9px 7px;
+  background: var(--surface-solid);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.currency-settings-list ul {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.currency-settings-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 19px;
+  align-items: center;
+  gap: 8px;
+  min-height: 37px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.currency-settings-option:hover {
+  background: var(--bg);
+}
+
+.currency-settings-option[data-checked="true"] {
+  border-color: #acdbd4;
+  background: #eaf7f5;
+}
+
+.currency-settings-option:has(input:focus-visible) {
+  outline: 2px solid var(--brand-2);
+  outline-offset: -2px;
+}
+
+.currency-settings-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+
+.currency-settings-name {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.currency-settings-check {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface-solid);
+  color: transparent;
+}
+
+.currency-settings-option[data-checked="true"] .currency-settings-check {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: white;
+}
+
+.currency-settings-empty,
+.currency-settings-error {
+  margin: 9px;
+  color: var(--muted);
+}
+
+.currency-settings-error {
+  margin: 0;
+  color: var(--danger);
+}
+
+.currency-settings-footer > span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.currency-settings-footer .currency-settings-save {
+  min-width: 76px;
+  border-color: var(--brand);
+  background: var(--brand);
+  color: white;
+  font-weight: 600;
+}
+
+.currency-settings-save:disabled {
+  opacity: 0.65;
+}
+
+@media (max-width: 560px) {
+  .currency-settings-backdrop { padding: 10px; }
+  .currency-settings { height: min(600px, calc(100vh - 20px)); padding: 12px; gap: 10px; }
+  .currency-settings-browser { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .currency-settings-regions { flex-direction: row; border-inline-end: 0; border-bottom: 1px solid var(--line); }
+  .currency-settings-regions button { white-space: nowrap; }
+}
+
+@media (forced-colors: active) {
+  .currency-settings-option input { position: static; grid-column: 3; grid-row: 1; width: 19px; height: 19px; opacity: 1; }
+  .currency-settings-option b { grid-column: 1; grid-row: 1; }
+  .currency-settings-name { grid-column: 2; grid-row: 1; }
+  .currency-settings-check { display: none; }
+}
+
 .year-summary-modal {
   width: min(920px, 100%);
   max-height: 90vh;
@@ -1248,7 +1662,19 @@ select {
 .topbar-debts-button > svg { flex-shrink: 0; }
 
 .autocomplete-options { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20; max-height: 180px; overflow-y: auto; padding: 4px; box-sizing: border-box; }
-.autocomplete-options > button { display: block; width: 100%; text-align: left; padding: 6px 8px; border: none; border-radius: 6px; background: transparent; cursor: pointer; }
+.autocomplete-options > button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--ui-font-size);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
 .autocomplete-options > button[aria-selected="true"] { background: var(--bg-strong); color: var(--brand-2); box-shadow: inset 3px 0 var(--brand-2); }
 
 /* Keep the most useful controls on one line as the window narrows. */
@@ -1297,7 +1723,6 @@ select {
 .select-input { position: relative; min-width: 0; }
 .select-input-label { display: block; font-size: 12px; opacity: 0.8; margin-bottom: 4px; }
 .select-input-trigger { width: 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; }
-.autocomplete-options[data-select-id] > button { font-size: 12px; }
 .autocomplete-options[data-select-id] > button[data-active="true"] { background: var(--bg-strong); color: var(--brand-2); }
 
 .recurring-backdrop { position: fixed; inset: 0; z-index: 5000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .35); }

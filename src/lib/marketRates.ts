@@ -1,5 +1,6 @@
 import { ymd } from "./date";
 import { impliedRubRateHistory } from "./currencyBalance";
+import { exchangeRateKey, exchangeSourceCurrency } from "./currencyExchange";
 import type { Transaction } from "./api";
 
 const STORAGE_KEY = "sadmoneyapp.market-rates.v2";
@@ -42,12 +43,12 @@ export function readMarketSnapshots(): MarketSnapshot[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is MarketSnapshot => item && typeof item.pair === "string" && /^(?:exchange:[A-Z]{3}|purchase:[A-Z]{3}:[A-Z]{3}|implied:[A-Z]{3}:[A-Z]{3})$/.test(item.pair) && typeof item.fetchedAt === "number" && Number.isFinite(item.fetchedAt) && Array.isArray(item.quotes) && item.quotes.every((quote: MarketQuote) => quote && /^[A-Z]{3}$/.test(quote.source) && /^[A-Z]{3}$/.test(quote.target) && Number.isFinite(quote.rate) && quote.rate > 0 && Number.isFinite(quote.timestamp))).slice(-1000);
+    return parsed.filter((item): item is MarketSnapshot => item && typeof item.pair === "string" && /^(?:exchange:[A-Z]{3}(?::[A-Z]{3})?|purchase:[A-Z]{3}:[A-Z]{3}|implied:[A-Z]{3}:[A-Z]{3})$/.test(item.pair) && typeof item.fetchedAt === "number" && Number.isFinite(item.fetchedAt) && Array.isArray(item.quotes) && item.quotes.every((quote: MarketQuote) => quote && /^[A-Z]{3}$/.test(quote.source) && /^[A-Z]{3}$/.test(quote.target) && Number.isFinite(quote.rate) && quote.rate > 0 && Number.isFinite(quote.timestamp))).slice(-1000);
   } catch { return []; }
 }
 
 export function transactionMarketPair(tx: Transaction): string | null {
-  if (tx.type === "currency_exchange" && tx.currency && tx.currency !== "RUB" && tx.amount > 0 && (tx.foreign_amount ?? 0) > 0) return `${tx.currency}:RUB`;
+  if (tx.type === "currency_exchange" && tx.currency && tx.amount > 0 && (tx.foreign_amount ?? 0) > 0) return `${tx.currency}:${exchangeSourceCurrency(tx)}`;
   if (tx.type === "expense" && tx.purchase_currency && tx.purchase_currency !== (tx.currency ?? "RUB") && tx.amount > 0 && (tx.purchase_amount ?? 0) > 0) return `${tx.currency ?? "RUB"}:${tx.purchase_currency}`;
   return null;
 }
@@ -62,7 +63,7 @@ export function pendingMarketPairs(transactions: Transaction[], today: string, s
     const pair = transactionMarketPair(item);
     if (!pair || item.date !== today) continue;
     const [source, target] = pair.split(":");
-    const key = item.type === "currency_exchange" ? `exchange:${source}` : `purchase:${pair}`;
+    const key = item.type === "currency_exchange" ? `exchange:${exchangeRateKey(source, target)}` : `purchase:${pair}`;
     if (!saved.has(key)) pending.set(key, { key, source, target });
   }
   for (const [pair, points] of Object.entries(impliedRubRateHistory(transactions, today))) {

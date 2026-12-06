@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 
 /** Keep a dropdown inside the visible viewport and any scrolling ancestor. */
-export function useDropdownPlacement(open: boolean, optionCount: number, portal = false) {
+export function useDropdownPlacement(open: boolean, optionCount: number, portal = false, heightLimit = 180) {
   const anchorRef = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState({ above: false, maxHeight: 180, top: 0, left: 0, width: 0, zIndex: 5001 });
 
@@ -33,9 +33,9 @@ export function useDropdownPlacement(open: boolean, optionCount: number, portal 
       const gap = 4;
       const below = Math.max(0, bottom - rect.bottom - gap);
       const above = Math.max(0, rect.top - top - gap);
-      const desired = Math.min(180, optionCount * 34 + 8);
+      const desired = Math.min(heightLimit, optionCount * 34 + 8);
       const openAbove = below < desired && above > below;
-      const maxHeight = Math.max(0, Math.min(180, openAbove ? above : below));
+      const maxHeight = Math.max(0, Math.min(heightLimit, openAbove ? above : below));
       const next = { above: openAbove, maxHeight, top: openAbove ? rect.top - gap - maxHeight : rect.bottom + gap, left: rect.left, width: rect.width, zIndex };
       setPlacement((current) => Object.keys(next).every((key) => current[key as keyof typeof next] === next[key as keyof typeof next]) ? current : next);
     }
@@ -44,7 +44,7 @@ export function useDropdownPlacement(open: boolean, optionCount: number, portal 
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => { window.removeEventListener("resize", update); window.removeEventListener("scroll", update, true); };
-  }, [open, optionCount, portal]);
+  }, [open, optionCount, portal, heightLimit]);
 
   const dropdownStyle: CSSProperties = portal
     ? { position: "fixed", top: placement.top, left: placement.left, right: "auto", width: placement.width, maxHeight: placement.maxHeight, zIndex: placement.zIndex }

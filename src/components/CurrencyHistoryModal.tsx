@@ -3,7 +3,7 @@ import type { Transaction } from "../lib/api";
 import type { DateFormat } from "../lib/date";
 import { formatDateForDisplay } from "../lib/date";
 import { currencyBalances, exchangeRate, recentCrossRates, recentCurrencyExchanges } from "../lib/currencyBalance";
-import { rub } from "../lib/money";
+import { exchangeSourceCurrency, formatExchangeAmounts } from "../lib/currencyExchange";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { AppIcon } from "./AppIcon";
 import type { MarketPairRequest, MarketSnapshot } from "../lib/marketRates";
@@ -17,8 +17,7 @@ export function CurrencyHistoryModal({ marketRates, open, transactions, today, d
   const dialogRef = useDialogFocus(open);
   const titleId = useId();
   if (!open) return null;
-  const groups = recentCurrencyExchanges(transactions);
-  const currencies = Object.keys(groups).sort();
+  const groups = Object.entries(recentCurrencyExchanges(transactions, undefined, true)).sort(([a], [b]) => a.localeCompare(b));
   const crossRates = recentCrossRates(transactions, today);
   const balances = currencyBalances(transactions, today);
   return <><div className="modal-backdrop"
@@ -44,15 +43,15 @@ export function CurrencyHistoryModal({ marketRates, open, transactions, today, d
           </div>)}
         </div>
       </section> : null}
-      {currencies.length === 0 ? <p>No currency exchanges yet.</p> : currencies.map((currency) => <section key={currency} style={{ marginTop: 16 }}>
-        <b>{currency}</b>
-        <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>Last rate: {exchangeRate(groups[currency][0])}</div>
+      {groups.length === 0 ? <p>No currency exchanges yet.</p> : groups.map(([pair, items]) => <section key={pair} style={{ marginTop: 16 }}>
+        <b>{exchangeSourceCurrency(items[0])} → {items[0].currency}</b>
+        <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>Last rate: {exchangeRate(items[0])}</div>
         <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
-          {groups[currency].map((tx) => <div key={tx.id} className="panel-item" style={{ padding: "8px 10px" }}>
+          {items.map((tx) => <div key={tx.id} className="panel-item" style={{ padding: "8px 10px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <span>{formatDateForDisplay(tx.date, dateFormat)}</span><b>{exchangeRate(tx)}</b>
             </div>
-            <div style={{ fontSize: 12, opacity: 0.75, marginTop: 4 }}>{rub(tx.amount)} → {((tx.foreign_amount ?? 0) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} {currency}</div>
+            <div style={{ fontSize: 12, opacity: 0.75, marginTop: 4 }}>{formatExchangeAmounts(tx)}</div>
           </div>)}
         </div>
       </section>)}
